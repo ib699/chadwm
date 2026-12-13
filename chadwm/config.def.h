@@ -6,10 +6,10 @@
 static const unsigned int borderpx  = 3;        /* border pixel of windows */
 static const unsigned int default_border = 3;   /* to switch back to default border after dynamic border resizing via keybinds */
 static const unsigned int snap      = 32;       /* snap pixel */
-static const unsigned int gappih    = 10;       /* horiz inner gap between windows */
-static const unsigned int gappiv    = 10;       /* vert inner gap between windows */
-static const unsigned int gappoh    = 10;       /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov    = 10;       /* vert outer gap between windows and screen edge */
+static const unsigned int gappih    = 0;        /* horiz inner gap between windows */
+static const unsigned int gappiv    = 0;        /* vert inner gap between windows */
+static const unsigned int gappoh    = 0;        /* horiz outer gap between windows and screen edge */
+static const unsigned int gappov    = 0;        /* vert outer gap between windows and screen edge */
 static const int smartgaps          = 0;        /* 1 means no outer gap when there is only one window */
 static const unsigned int systraypinning = 0;   /* 0: sloppy systray follows selected monitor, >0: pin systray to monitor X */
 static const unsigned int systrayspacing = 8;   /* systray spacing */
@@ -18,17 +18,16 @@ static const int systraypinningfailfirst = 1;   /* 1: if pinning fails,display s
 static const int showsystray        = 1;        /* 0 means no systray */
 static const int showbar            = 1;        /* 0 means no bar */
 static const int showtab            = showtab_auto;
-static const int toptab             = 1;        /* 0 means bottom tab */
-static const int floatbar           = 1;        /* 1 means the bar will float(don't have padding),0 means the bar have padding */
+static const int toptab             = 0;        /* 0 means bottom tab */
+static const int floatbar           = 0;        /* 0 makes the bar flush with the screen edge */
 static const int topbar             = 1;        /* 0 means bottom bar */
 static const int horizpadbar        = 5;
-static const int vertpadbar         = 11;
+static const int vertpadbar         = 5;
 static const int vertpadtab         = 35;
 static const int horizpadtabi       = 15;
 static const int horizpadtabo       = 15;
 static const int scalepreview       = 4;
 static const int tag_preview        = 0;        /* 1 means enable, 0 is off */
-static const int colorfultag        = 1;        /* 0 means use SchemeSel for selected non vacant tag */
 static const char *upvol[]   = { "/usr/bin/pactl", "set-sink-volume", "0", "+5%",     NULL };
 static const char *downvol[] = { "/usr/bin/pactl", "set-sink-volume", "0", "-5%",     NULL };
 static const char *mutevol[] = { "/usr/bin/pactl", "set-sink-mute",   "0", "toggle",  NULL };
@@ -38,42 +37,48 @@ static const int new_window_attach_on_end = 0; /*  1 means the new window will a
 #define ICONSIZE 19   /* icon size */
 #define ICONSPACING 8 /* space between icon and title */
 
-static const char *fonts[]          = {"Iosevka:style:medium:size=12" ,"JetBrainsMono Nerd Font Mono:style:medium:size=19" };
+static const char *fonts[]          = { "JetBrainsMono Nerd Font Mono:style=Medium:size=10" };
+static const char *bariconfonts[]   = { "JetBrainsMono Nerd Font Mono:style=Medium:size=14" };
+static const char *barcompactfonts[] = { "JetBrainsMono Nerd Font Mono:style=Medium:size=10" };
+static const char *barbatteryfonts[] = { "JetBrainsMono Nerd Font Mono:style=Medium:size=17" };
 
 // theme
 #include "themes/tundra.h"
+
+static const char barbg[]           = "#25282D";
+static const char barselected[]     = "#353C4B";
+static const char baroccupied[]     = "#293D3B";
+static const char baroccupiedfg[]   = "#9DD8C7";
+static const char bartext[]         = "#E6EDF3";
+static const char barmuted[]        = "#B8C2D2";
+static const char baraccent[]       = "#A8CCFA";
 
 static const char *colors[][3]      = {
     /*                     fg       bg      border */
     [SchemeNorm]       = { gray3,   black,  gray2 },
     [SchemeSel]        = { gray4,   blue,   gray3  },
-    [SchemeTitle]      = { white,   black,  black }, // active window title
+    [SchemeBar]        = { bartext,   barbg, barbg },
+    [SchemeBarMuted]   = { barmuted,  barbg, barbg },
+    [SchemeBarAccent]  = { baraccent, barbg, barbg },
+    [SchemeBarActive]  = { baraccent, barselected, barbg },
+    [SchemeBarOccupied] = { baroccupiedfg, baroccupied, barbg },
     [TabSel]           = { blue,    gray2,  black },
     [TabNorm]          = { gray3,   black,  black },
-    [SchemeTag]        = { gray3,   black,  black },
-    [SchemeTag1]       = { blue,    black,  black },
-    [SchemeTag2]       = { red,     black,  black },
-    [SchemeTag3]       = { orange,  black,  black },
-    [SchemeTag4]       = { green,   black,  black },
-    [SchemeTag5]       = { pink,    black,  black },
-    [SchemeLayout]     = { green,   black,  black },
     [SchemeBtnPrev]    = { green,   black,  black },
     [SchemeBtnNext]    = { yellow,  black,  black },
     [SchemeBtnClose]   = { red,     black,  black },
 };
 
 /* tagging */
-static char *tags[] = {"", "", "", "", ""};
+static char *tags[] = { "1", "2", "3", "4", "5", "6" };
 
-static const char* eww[] = { "eww", "open", "--toggle", "eww", NULL };
+#define PANELCMD(action) { "/bin/sh", "-c", "exec \"$HOME/.config/chadwm/scripts/panel-menu.sh\" " action, NULL }
+static const char *lockcmd[]        = PANELCMD("hibernate");
 
-static const Launcher launchers[] = {
-    /* command     name to display */
-    { eww,         "" },
-};
-
-static const int tagschemes[] = {
-    SchemeTag1, SchemeTag2, SchemeTag3, SchemeTag4, SchemeTag5
+static const char barlogo[] = "";
+enum { BarBluetooth, BarWifi, BarAudio, BarPower };
+static const char *barcontrols[] = {
+    [BarBluetooth] = "", [BarWifi] = "", [BarAudio] = "", [BarPower] = "",
 };
 
 static const unsigned int ulinepad      = 5; /* horizontal padding between the underline and tag */
@@ -88,7 +93,7 @@ static const Rule rules[] = {
      */
     /* class      instance    title       tags mask     iscentered   isfloating   monitor */
     { "Gimp",     NULL,       NULL,       0,            0,           1,           -1 },
-    { "Firefox",  NULL,       NULL,       1 << 8,       0,           0,           -1 },
+    { "Firefox",  NULL,       NULL,       1 << 5,       0,           0,           -1 },
     { "eww",      NULL,       NULL,       0,            0,           1,           -1 },
 };
 
@@ -135,7 +140,6 @@ static const Layout layouts[] = {
 /* custom launchers*/
 static const char *langcmd[]  = { "/bin/bash", "/home/lwall/.config/chadwm/.shortcut", NULL };
 static const char *screenshotcmd[]  = { "flameshot", "gui", NULL };
-static const char *lockcmd[] = { "slock", NULL };
 
 /* commands */
 
@@ -157,7 +161,7 @@ static const Key keys[] = {
 
     { MODKEY,                           XK_c,       spawn,          SHCMD("rofi -show drun") },
     { MODKEY,                           XK_Return,  spawn,          SHCMD("alacritty")},
-    { MODKEY|ShiftMask,                 XK_u,       spawn,          {.v = eww} },
+    { MODKEY|ShiftMask,                 XK_u,       togglequicksettings, {0} },
     { ShiftMask,                        XK_space,   spawn,          {.v = langcmd } },
 
 
@@ -205,14 +209,14 @@ static const Key keys[] = {
     { MODKEY|ControlMask|ShiftMask,     XK_o,       incrogaps,      {.i = -1 } },
 
     // inner+outer hori, vert gaps 
-    { MODKEY|ControlMask,               XK_6,       incrihgaps,     {.i = +1 } },
-    { MODKEY|ControlMask|ShiftMask,     XK_6,       incrihgaps,     {.i = -1 } },
-    { MODKEY|ControlMask,               XK_7,       incrivgaps,     {.i = +1 } },
-    { MODKEY|ControlMask|ShiftMask,     XK_7,       incrivgaps,     {.i = -1 } },
-    { MODKEY|ControlMask,               XK_8,       incrohgaps,     {.i = +1 } },
-    { MODKEY|ControlMask|ShiftMask,     XK_8,       incrohgaps,     {.i = -1 } },
-    { MODKEY|ControlMask,               XK_9,       incrovgaps,     {.i = +1 } },
-    { MODKEY|ControlMask|ShiftMask,     XK_9,       incrovgaps,     {.i = -1 } },
+    { MODKEY|ControlMask,               XK_F6,      incrihgaps,     {.i = +1 } },
+    { MODKEY|ControlMask|ShiftMask,     XK_F6,      incrihgaps,     {.i = -1 } },
+    { MODKEY|ControlMask,               XK_F7,      incrivgaps,     {.i = +1 } },
+    { MODKEY|ControlMask|ShiftMask,     XK_F7,      incrivgaps,     {.i = -1 } },
+    { MODKEY|ControlMask,               XK_F8,      incrohgaps,     {.i = +1 } },
+    { MODKEY|ControlMask|ShiftMask,     XK_F8,      incrohgaps,     {.i = -1 } },
+    { MODKEY|ControlMask,               XK_F9,      incrovgaps,     {.i = +1 } },
+    { MODKEY|ControlMask|ShiftMask,     XK_F9,      incrovgaps,     {.i = -1 } },
 
     { MODKEY|ControlMask|ShiftMask,     XK_d,       defaultgaps,    {0} },
 
@@ -257,9 +261,6 @@ static const Key keys[] = {
     TAGKEYS(                            XK_4,                       3)
     TAGKEYS(                            XK_5,                       4)
     TAGKEYS(                            XK_6,                       5)
-    TAGKEYS(                            XK_7,                       6)
-    TAGKEYS(                            XK_8,                       7)
-    TAGKEYS(                            XK_9,                       8)
 };
 
 /* button definitions */

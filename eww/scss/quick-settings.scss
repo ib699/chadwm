@@ -1,0 +1,266 @@
+$panel: #1b1e24;
+$surface: #242933;
+$border: #343c49;
+$text: #edf1f7;
+$muted: #aeb9ca;
+$accent: #a8c9fa;
+$mint: #a5e0cb;
+$amber: #ebcf9c;
+
+.quick-settings {
+  background-color: transparent;
+}
+
+.quick-panel {
+  background-color: $panel;
+  color: $text;
+  font-family: "DejaVu Sans";
+  font-size: 13px;
+  border: 1px solid #3c4656;
+  border-radius: 17px;
+  padding: 14px;
+}
+
+.quick-panel button {
+  background-color: $surface;
+  background-image: none;
+  border: 1px solid $border;
+  border-radius: 10px;
+  color: $text;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 0;
+}
+
+.quick-panel button:hover {
+  background-color: #303948;
+  border-color: #4b5e76;
+}
+
+.quick-panel button:active {
+  background-color: #39475c;
+}
+
+.quick-panel button:disabled {
+  color: #8c97a8;
+  background-color: #222630;
+}
+
+.qs-header {
+  padding: 2px 1px 5px;
+}
+
+.qs-host {
+  font-size: 19px;
+  font-weight: bold;
+}
+
+.qs-caption {
+  font-size: 11px;
+  color: $muted;
+}
+
+.quick-panel .qs-icon {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  font-size: 16px;
+}
+
+.qs-battery {
+  color: $mint;
+  background-color: #243932;
+  border: 1px solid #355047;
+  border-radius: 10px;
+  padding: 3px 8px;
+  font-weight: bold;
+}
+
+.quick-panel .qs-battery .qs-icon {
+  font-size: 19px;
+}
+
+.quick-panel .qs-close {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 10px;
+}
+
+.qs-card {
+  background-color: $surface;
+  border: 1px solid $border;
+  border-radius: 12px;
+}
+
+.quick-panel .qs-radio {
+  min-height: 48px;
+  padding: 3px 7px;
+  border-radius: 12px;
+}
+
+.quick-panel .qs-radio-on {
+  background-color: #29374a;
+  border-color: #455d7a;
+}
+
+.quick-panel .qs-radio-on:hover {
+  background-color: #33465e;
+}
+
+.quick-panel .qs-radio-icon,
+.quick-panel .qs-level-icon {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 8px;
+  background-color: #303949;
+  color: $accent;
+}
+
+.quick-panel .qs-radio-on .qs-radio-icon {
+  background-color: #435b7b;
+  color: #e3edff;
+}
+
+.qs-radio-name,
+.qs-control-label {
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.qs-switch {
+  min-width: 22px;
+  min-height: 13px;
+  background-color: #414958;
+  border-radius: 7px;
+  padding: 0 2px;
+}
+
+.qs-switch-knob {
+  min-width: 9px;
+  min-height: 9px;
+  background-color: #a6afbf;
+  border-radius: 5px;
+}
+
+.qs-radio-on .qs-switch {
+  background-color: #6b94c5;
+}
+
+.qs-radio-on .qs-switch-knob {
+  background-color: #f0f5ff;
+}
+
+.qs-levels {
+  padding: 10px;
+}
+
+.quick-panel .qs-level-icon.qs-muted {
+  background-color: #443647;
+  color: #ebc0d8;
+}
+
+.qs-value {
+  color: $muted;
+  font-size: 11px;
+}
+
+.qs-scale {
+  padding: 0 2px;
+}
+
+.qs-scale trough {
+  background-color: #454f62;
+  border: none;
+  border-radius: 4px;
+  min-height: 5px;
+}
+
+.qs-scale highlight {
+  background-color: $accent;
+  border: none;
+  border-radius: 4px;
+}
+
+.qs-brightness .qs-level-icon {
+  color: $amber;
+  background-color: #3a352e;
+}
+
+.qs-brightness .qs-scale highlight {
+  background-color: $amber;
+}
+
+.qs-scale slider {
+  background-image: none;
+  background-color: #f0f4fa;
+  border: none;
+  border-radius: 7px;
+  margin: -4px 0;
+  min-width: 13px;
+  min-height: 13px;
+}
+
+.qs-settings {
+  padding: 3px 5px;
+}
+
+.quick-panel .qs-setting {
+  min-height: 31px;
+  padding: 1px 7px;
+  border-color: transparent;
+  background-color: transparent;
+  border-radius: 7px;
+}
+
+.quick-panel .qs-setting:hover {
+  background-color: #303949;
+}
+
+.quick-panel .qs-setting-icon {
+  color: $accent;
+  min-width: 22px;
+}
+
+.quick-panel .qs-external {
+  color: $muted;
+  font-size: 13px;
+}
+
+.qs-divider {
+  min-height: 1px;
+  background-color: $border;
+  margin: 0 6px;
+}
+
+.qs-notice {
+  background-color: #3b3031;
+  color: #f0cdc3;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.quick-panel .qs-action {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.quick-panel .qs-action .qs-icon {
+  color: $accent;
+}
+
+.qs-power-card {
+  min-height: 112px;
+  padding: 7px 9px;
+}
+
+.quick-panel .qs-back {
+  min-height: 23px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.quick-panel .qs-confirm {
+  background-color: #573b42;
+  border-color: #94636e;
+  color: #ffe4e8;
+}

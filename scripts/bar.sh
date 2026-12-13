@@ -3,66 +3,66 @@
 . ~/.config/chadwm/scripts/bar_themes/tundra
 # . ~/.config/chadwm/scripts/bar_themes/nord
 
-# Keep each label and value together, with a six-pixel gap between groups.
+# Match the bar's background and use a little space between the readings.
 segment() {
-  printf '^b%s^^c%s^ %s ^c%s^%s ^d^^f6^' "$grey" "$1" "$2" "$white" "$3"
+  printf '^c%s^%s %s ^c%s^%s ^d^^f6^' "$1" "${4:-}" "$2" "$white" "$3"
 }
 
 pkg_updates() {
   command -v checkupdates >/dev/null || return
   packages=$(timeout 20 checkupdates 2>/dev/null)
-  case $? in
-    0) count=$(printf '%s\n' "$packages" | wc -l)
-       segment "$blue" "" "$count" ;;
-    2) segment "$green" "" "Current" ;;
-  esac
+  [ $? -eq 0 ] && [ -n "$packages" ] || return
+  count=$(printf '%s\n' "$packages" | wc -l)
+  segment "$blue" "" "$count"
 }
 
 battery() {
   for bat in /sys/class/power_supply/BAT*; do
     [ -r "$bat/capacity" ] && read -r level < "$bat/capacity" || continue
+    case "$level" in ''|*[!0-9]*) continue ;; esac
     state=
     [ -r "$bat/status" ] && read -r state < "$bat/status"
     color=$green
-    label=BAT
     if [ "$state" = Charging ]; then
-      label=CHG
+      icon=
       color=$blue
-    elif [ "$level" -le 20 ]; then
+    elif [ "$level" -le 15 ]; then
+      icon=
       color=$red
+    elif [ "$level" -le 35 ]; then
+      icon=
+    elif [ "$level" -le 65 ]; then
+      icon=
+    elif [ "$level" -le 85 ]; then
+      icon=
+    else
+      icon=
     fi
-    segment "$color" "$label" "$level%"
-  done
-}
-
-wlan() {
-  offline=
-  for device in /sys/class/net/wl*/operstate; do
-    [ -r "$device" ] && read -r state < "$device" || continue
-    if [ "$state" = up ]; then
-      segment "$blue" "󰤨" "Wi-Fi"
-      return
+    if [ "$state" = Charging ]; then
+      segment "$color" "$icon" "$level%"
+    else
+      segment "$color" "$icon" "$level%" "^j^"
     fi
-    offline=yes
   done
-  [ -z "$offline" ] || segment "$red" "󰤭" "Offline"
 }
 
 render() {
-  printf '%s' "$updates"
-  read -r load rest < /proc/loadavg
-  segment "$green" LOAD "$load"
+  # ChadWM draws the fields on opposite sides of the title area.
+  printf '%s\t%s' "$(LC_TIME=C date '+%a %d %b - %H:%M')" "$updates"
   memory=$(LC_ALL=C free -h | awk '/^Mem:/ { sub(/i$/, "", $3); print $3 }')
-  segment "$blue" RAM "$memory"
-  wlan
+  [ -z "$memory" ] || segment "$blue" "" "$memory" "^i^"
   battery
-  printf '^b%s^^c%s^ %s ^c%s^ 󱑆 ^c%s^%s ^d^' \
-    "$grey" "$white" "$(date '+%a %d %b')" "$blue" "$white" "$(date '+%H:%M')"
+  printf '\t%s' "$links"
 }
 
 interval=0
 updates=
+links=00
+panel_commands="$HOME/.config/chadwm/scripts/panel-menu.sh"
 while true; do
+  if [ $((interval % 3)) -eq 0 ]; then
+    links=$("$panel_commands" status-links)
+  fi
   xsetroot -name "$(render)"
   if [ "$interval" -eq 0 ]; then
     updates=$(pkg_updates)

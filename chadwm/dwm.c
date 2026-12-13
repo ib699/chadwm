@@ -25,6 +25,8 @@
 #include <X11/Xproto.h>
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
+#include <X11/extensions/XInput2.h>
+#include <X11/extensions/Xrandr.h>
 #include <X11/keysym.h>
 #include <errno.h>
 #include <locale.h>
@@ -96,14 +98,11 @@ enum {
 enum {
   SchemeNorm,
   SchemeSel,
-  SchemeTitle,
-  SchemeTag,
-  SchemeTag1,
-  SchemeTag2,
-  SchemeTag3,
-  SchemeTag4,
-  SchemeTag5,
-  SchemeLayout,
+  SchemeBar,
+  SchemeBarMuted,
+  SchemeBarAccent,
+  SchemeBarActive,
+  SchemeBarOccupied,
   TabSel,
   TabNorm,
   SchemeBtnPrev,
@@ -224,11 +223,6 @@ struct Systray {
   Client *icons;
 };
 
-typedef struct {
-	const char** command;
-	const char* name;
-} Launcher;
-
 /* function declarations */
 static void applyrules(Client *c);
 static int applysizehints(Client *c, int *x, int *y, int *w, int *h,
@@ -241,6 +235,7 @@ static void buttonpress(XEvent *e);
 static void checkotherwm(void);
 static void cleanup(void);
 static void cleanupmon(Monitor *mon);
+static void closequicksettings(void);
 static void clientmessage(XEvent *e);
 static void configure(Client *c);
 static void configurenotify(XEvent *e);
@@ -262,6 +257,7 @@ static void enternotify(XEvent *e);
 static void expose(XEvent *e);
 static void focus(Client *c);
 static void focusin(XEvent *e);
+static void handlepointerevent(XEvent *e);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
 static void focuswin(const Arg *arg);
@@ -279,6 +275,7 @@ static void keypress(XEvent *e);
 static void killclient(const Arg *arg);
 static void manage(Window w, XWindowAttributes *wa);
 static void mappingnotify(XEvent *e);
+static void mapnotify(XEvent *e);
 static void maprequest(XEvent *e);
 static void monocle(Monitor *m);
 static void motionnotify(XEvent *e);
@@ -327,6 +324,7 @@ static void tabmode(const Arg *arg);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void togglebar(const Arg *arg);
+static void togglequicksettings(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static void togglefullscr(const Arg *arg);
 static void toggletag(const Arg *arg);
@@ -366,6 +364,8 @@ static void zoom(const Arg *arg);
 static Systray *systray = NULL;
 static const char broken[] = "broken";
 static char stext[1024];
+static char barclock[64];
+static int barwifi = 1, barbluetooth = 1;
 static int screen;
 static int sw, sh;      /* X display screen geometry width, height */
 static int bh;          /* bar height */
@@ -382,9 +382,11 @@ static void (*handler[LASTEvent])(XEvent *) = {
     [EnterNotify] = enternotify,
     [Expose] = expose,
     [FocusIn] = focusin,
+    [GenericEvent] = handlepointerevent,
     [KeyPress] = keypress,
     [MappingNotify] = mappingnotify,
     [MapRequest] = maprequest,
+    [MapNotify] = mapnotify,
     [MotionNotify] = motionnotify,
     [PropertyNotify] = propertynotify,
     [ResizeRequest] = resizerequest,
@@ -395,8 +397,11 @@ static Cur *cursor[CurLast];
 static Clr **scheme, clrborder;
 static Display *dpy;
 static Drw *drw;
+static Fnt *baricons, *barcompacticons, *barbatteryicons;
+static int bariconw;
+static int xinput_opcode, randr_event;
 static Monitor *mons, *selmon;
-static Window root, wmcheckwin;
+static Window root, wmcheckwin, quicksettingswin;
 
 #define hiddenWinStackMax 100
 static int hiddenWinStackTop = -1;
@@ -412,6 +417,7 @@ struct Monitor {
   int nmaster;
   int num;
   int by;             /* bar geometry */
+  int statusx, controlsx;
   int ty;             /* tab bar geometry */
   int mx, my, mw, mh; /* screen size */
   int wx, wy, ww, wh; /* window area  */
@@ -423,7 +429,6 @@ struct Monitor {
   unsigned int seltags;
   unsigned int sellt;
   unsigned int tagset[2];
-  unsigned int colorfultag;
   int showbar, showtab;
   int topbar, toptab;
   Client *clients;
@@ -605,7 +610,8 @@ void attachstack(Client *c) {
 }
 
 void buttonpress(XEvent *e) {
-  unsigned int i, x, click;
+  unsigned int i, click;
+  int x, statusx, controlsx;
   int loop;
   Arg arg = {0};
   Client *c;
@@ -613,47 +619,44 @@ void buttonpress(XEvent *e) {
   XButtonPressedEvent *ev = &e->xbutton;
 
   click = ClkRootWin;
+  m = wintomon(ev->window);
+  statusx = m ? m->statusx : 0;
+  controlsx = m ? m->controlsx : 0;
   /* focus monitor if necessary */
-  if ((m = wintomon(ev->window)) && m != selmon) {
+  if (m && m != selmon) {
     unfocus(selmon->sel, 1);
     selmon = m;
     focus(NULL);
   }
   if (ev->window == selmon->barwin) {
-    	if (selmon->previewshow) {
-		XUnmapWindow(dpy, selmon->tagwin);
-			selmon->previewshow = 0;
-	}
-    i = x = 0;
-    do
+    if (selmon->previewshow) {
+      XUnmapWindow(dpy, selmon->tagwin);
+      selmon->previewshow = 0;
+    }
+    x = borderpx + bariconw;
+    if (ev->x < x) {
+      if (ev->button == Button1)
+        togglequicksettings(NULL);
+      return;
+    }
+    for (i = 0; i < LENGTH(tags); i++) {
       x += TEXTW(tags[i]);
-    while (ev->x >= x && ++i < LENGTH(tags));
-    if (i < LENGTH(tags)) {
-      click = ClkTagBar;
-      arg.ui = 1 << i;
-      goto execute_handler;
-     } else if (ev->x < x + TEXTW(selmon->ltsymbol)) {
+      if (ev->x < x) {
+        click = ClkTagBar;
+        arg.ui = 1 << i;
+        goto execute_handler;
+      }
+    }
+    if (ev->x < x + TEXTW(selmon->ltsymbol)) {
       click = ClkLtSymbol;
       goto execute_handler;
-      }
-
-		x += TEXTW(selmon->ltsymbol);
-
-		for(i = 0; i < LENGTH(launchers); i++) {
-			x += TEXTW(launchers[i].name);
-
-			if (ev->x < x) {
-				Arg a;
-				a.v = launchers[i].command;
-				spawn(&a);
-				return;
-			}
-	}
-
-  if (ev->x > selmon->ww - (int)TEXTW(stext))
-         click = ClkStatusText;
-  else
-         click = ClkWinTitle;
+    }
+    if (ev->x >= controlsx && ev->x < controlsx + (int)LENGTH(barcontrols) * bariconw) {
+      if (ev->button == Button1)
+        togglequicksettings(NULL);
+      return;
+    }
+    click = ev->x >= statusx ? ClkStatusText : ClkWinTitle;
   }
     	
 	if(ev->window == selmon->tabwin) {
@@ -732,6 +735,9 @@ void cleanup(void) {
     free(scheme[i]);
   free(scheme);
   XDestroyWindow(dpy, wmcheckwin);
+  drw_fontset_free(baricons);
+  drw_fontset_free(barcompacticons);
+  drw_fontset_free(barbatteryicons);
   drw_free(drw);
   XSync(dpy, False);
   XSetInputFocus(dpy, PointerRoot, RevertToPointerRoot, CurrentTime);
@@ -805,7 +811,7 @@ void clientmessage(XEvent *e) {
       XSetClassHint(dpy, c->win, &ch);
       XReparentWindow(dpy, c->win, systray->win, 0, 0);
       /* use parents background color */
-      swa.background_pixel = scheme[SchemeNorm][ColBg].pixel;
+      swa.background_pixel = scheme[SchemeBar][ColBg].pixel;
       XChangeWindowAttributes(dpy, c->win, CWBackPixel, &swa);
       sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime,
                 XEMBED_EMBEDDED_NOTIFY, 0, systray->win,
@@ -946,7 +952,6 @@ Monitor *createmon(void) {
   m->topbar = topbar;
   m->toptab = toptab;
   m->ntabs = 0;
-  m->colorfultag = colorfultag ? colorfultag : 0;
   m->gappih = gappih;
   m->gappiv = gappiv;
   m->gappoh = gappoh;
@@ -996,6 +1001,8 @@ void destroynotify(XEvent *e) {
   Client *c;
   XDestroyWindowEvent *ev = &e->xdestroywindow;
 
+  if (ev->window == quicksettingswin)
+    quicksettingswin = None;
   if ((c = wintoclient(ev->window)))
     unmanage(c, 1);
   else if ((c = wintosystrayicon(ev->window))) {
@@ -1042,9 +1049,18 @@ Monitor *dirtomon(int dir) {
   return m;
 }
 
+static Fnt *statusiconfont(char opcode) {
+  if (opcode == 'i')
+    return baricons;
+  if (opcode == 'j')
+    return barbatteryicons;
+  return NULL;
+}
+
 int drawstatusbar(int right, int bh, const char *stext) {
   int left, i, w, x, len;
   short isCode = 0;
+  Fnt *textfonts = drw->fonts, *iconfonts;
   char *text;
   char *p;
 
@@ -1064,8 +1080,11 @@ int drawstatusbar(int right, int bh, const char *stext) {
         text[i] = '\0';
         w += TEXTW(text) - lrpad;
         text[i] = '^';
+        drw->fonts = textfonts;
         if (text[++i] == 'f')
           w += atoi(text + ++i);
+        else if ((iconfonts = statusiconfont(text[i])))
+          drw->fonts = iconfonts;
       } else {
         isCode = 0;
         text = text + i + 1;
@@ -1078,13 +1097,14 @@ int drawstatusbar(int right, int bh, const char *stext) {
   else
     isCode = 0;
   text = p;
+  drw->fonts = textfonts;
 
   w += horizpadbar;
   left = x = right - w;
 
   drw_setscheme(drw, scheme[LENGTH(colors)]);
-  drw->scheme[ColFg] = scheme[SchemeNorm][ColFg];
-  drw->scheme[ColBg] = scheme[SchemeNorm][ColBg];
+  drw->scheme[ColFg] = scheme[SchemeBar][ColFg];
+  drw->scheme[ColBg] = scheme[SchemeBar][ColBg];
   drw_rect(drw, x, borderpx, w, bh, 1, 1);
   x += horizpadbar / 2;
 
@@ -1100,6 +1120,7 @@ int drawstatusbar(int right, int bh, const char *stext) {
                0);
 
       x += w;
+      drw->fonts = textfonts;
 
       /* process code */
       while (text[++i] != '^') {
@@ -1116,8 +1137,8 @@ int drawstatusbar(int right, int bh, const char *stext) {
           drw_clr_create(drw, &drw->scheme[ColBg], buf);
           i += 7;
         } else if (text[i] == 'd') {
-          drw->scheme[ColFg] = scheme[SchemeNorm][ColFg];
-          drw->scheme[ColBg] = scheme[SchemeNorm][ColBg];
+          drw->scheme[ColFg] = scheme[SchemeBar][ColFg];
+          drw->scheme[ColBg] = scheme[SchemeBar][ColBg];
         } else if (text[i] == 'r') {
           int rx = atoi(text + ++i);
           while (text[++i] != ',')
@@ -1133,6 +1154,8 @@ int drawstatusbar(int right, int bh, const char *stext) {
           drw_rect(drw, rx + x, ry + borderpx + vertpadbar / 2, rw, rh, 1, 0);
         } else if (text[i] == 'f') {
           x += atoi(text + ++i);
+        } else if ((iconfonts = statusiconfont(text[i]))) {
+          drw->fonts = iconfonts;
         }
       }
 
@@ -1147,6 +1170,7 @@ int drawstatusbar(int right, int bh, const char *stext) {
     drw_text(drw, x, borderpx + vertpadbar / 2, w, bh - vertpadbar, 0, text, 0);
   }
 
+  drw->fonts = textfonts;
   drw_setscheme(drw, scheme[SchemeNorm]);
   free(p);
 
@@ -1451,29 +1475,52 @@ void dragmfact(const Arg *arg) {
     ;
 }
 
+static int drawbaricon(int x, int y, int h, const char *icon, Fnt *iconfonts) {
+  Fnt *textfonts = drw->fonts;
+  int width;
+
+  if (iconfonts)
+    drw->fonts = iconfonts;
+  width = drw_fontset_getwidth(drw, icon);
+  x = drw_text(drw, x, y, bariconw, h, MAX(0, (bariconw - width) / 2), icon, 0);
+  drw->fonts = textfonts;
+  return x;
+}
+
 void drawbar(Monitor *m) {
   int x, y = borderpx, w, stw = 0;
   int bh_n = bh - borderpx * 2;
   int barw = m->ww - (floatbar ? m->gappov * 2 : 0);
-  int title_end;
+  int bar_end, title_end, clock_x, clock_w, title_pad;
   int boxs = drw->fonts->h / 9;
   int boxw = drw->fonts->h / 6 + 2;
-  unsigned int i, occ = 0, urg = 0;
+  unsigned int i, active, occ = 0, urg = 0;
   Client *c;
 
-  XSetForeground(drw->dpy, drw->gc, clrborder.pixel);
-  XFillRectangle(drw->dpy, drw->drawable, drw->gc, 0, 0, barw, bh);
+  if (!m->showbar)
+    return;
 
+  drw_setscheme(drw, scheme[SchemeBar]);
+  drw_rect(drw, 0, 0, barw, bh, 1, 1);
+  XSetForeground(drw->dpy, drw->gc, clrborder.pixel);
+  XFillRectangle(drw->dpy, drw->drawable, drw->gc, 0, bh - 1, barw, 1);
   if (showsystray && m == systraytomon(m))
     stw = getsystraywidth();
 
-  if (!m->showbar)
-   		return;
-
-  title_end = barw - stw - borderpx;
-  /* The title ends where the status begins on the selected monitor. */
-  if (m == selmon)
-    title_end = drawstatusbar(title_end, bh_n, stext);
+  bar_end = barw - stw - borderpx;
+  m->controlsx = bar_end - (int)LENGTH(barcontrols) * bariconw;
+  m->statusx = drawstatusbar(m->controlsx, bh_n, stext);
+  drw_setscheme(drw, scheme[SchemeBarAccent]);
+  x = m->controlsx;
+  for (i = 0; i < LENGTH(barcontrols); i++) {
+    const char *icon = barcontrols[i];
+    if (i == BarWifi && !barwifi)
+      icon = "󰤭";
+    if (i == BarBluetooth && !barbluetooth)
+      icon = "󰂲";
+    x = drawbaricon(x, y, bh_n, icon,
+                   i == BarBluetooth && barcompacticons ? barcompacticons : baricons);
+  }
 
   resizebarwin(m);
   for (c = m->clients; c; c = c->next) {
@@ -1481,45 +1528,45 @@ void drawbar(Monitor *m) {
     if (c->isurgent)
       urg |= c->tags;
   }
-  x = borderpx;
+  drw_setscheme(drw, scheme[SchemeBarAccent]);
+  x = drawbaricon(borderpx, y, bh_n, barlogo, baricons);
   for (i = 0; i < LENGTH(tags); i++) {
     w = TEXTW(tags[i]);
-    drw_setscheme(drw, scheme[occ & 1 << i ? (m->colorfultag ? tagschemes[i] : SchemeSel) : SchemeTag]);
+    active = m->tagset[m->seltags] & (1 << i);
+    drw_setscheme(drw, scheme[occ & (1 << i) ? SchemeBarOccupied :
+                              (active ? SchemeBarActive : SchemeBarMuted)]);
     drw_text(drw, x, y, w, bh_n, lrpad / 2, tags[i], urg & 1 << i);
-    if (ulineall ||
-        m->tagset[m->seltags] &
-            1 << i) /* if there are conflicts, just move these lines directly
-                       underneath both 'drw_setscheme' and 'drw_text' :) */
-        drw_rect(drw, x + ulinepad, bh_n - ulinestroke - ulinevoffset,
-               w - (ulinepad * 2), ulinestroke, 1, 0);
-    /*if (occ & 1 << i)
-      drw_rect(drw, x + boxs, y + boxs, boxw, boxw,
-               m == selmon && selmon->sel && selmon->sel->tags & 1 << i,
-               urg & 1 << i); */
+    if (ulineall || active)
+      drw_rect(drw, x + ulinepad, y + bh_n - ulinestroke - ulinevoffset,
+               w - 2 * ulinepad, ulinestroke, 1, 0);
     x += w;
   }
-  w = TEXTW(m->ltsymbol);
-  drw_setscheme(drw, scheme[SchemeLayout]);
-  x = drw_text(drw, x, 0, w, bh, lrpad / 2, m->ltsymbol, 0);
+  drw_setscheme(drw, scheme[SchemeBarMuted]);
+  x = drw_text(drw, x, y, TEXTW(m->ltsymbol), bh_n, lrpad / 2, m->ltsymbol, 0);
 
-  	for (i = 0; i < LENGTH(launchers); i++)
-	{
-		w = TEXTW(launchers[i].name);
-		drw_text(drw, x, 0, w, bh, lrpad / 2, launchers[i].name, urg & 1 << i);
-		x += w;
-	}
-
+  title_end = m->statusx;
+  clock_w = TEXTW(barclock);
+  clock_x = (barw - clock_w) / 2;
+  if (barclock[0] && clock_x >= x && clock_x + clock_w <= m->statusx) {
+    drw_setscheme(drw, scheme[SchemeBar]);
+    drw_text(drw, clock_x, y, clock_w, bh_n, lrpad / 2, barclock, 0);
+    title_end = clock_x;
+  }
   w = title_end - x;
-  if (w > bh_n) {
+  if (w > lrpad) {
+    drw_setscheme(drw, scheme[m->sel ? SchemeBar : SchemeBarMuted]);
     if (m->sel) {
-      drw_setscheme(drw, scheme[m == selmon ? SchemeTitle : SchemeNorm]);
-     	drw_text(drw, x, 0, w, bh, lrpad / 2 + (m->sel->icon ? m->sel->icw + ICONSPACING : 0), m->sel->name, 0);
-			if (m->sel->icon) drw_pic(drw, x + lrpad / 2, (bh - m->sel->ich) / 2, m->sel->icw, m->sel->ich, m->sel->icon);
+      title_pad = lrpad / 2;
+      if (m->sel->icon && w > title_pad + m->sel->icw + ICONSPACING)
+        title_pad += m->sel->icw + ICONSPACING;
+      drw_text(drw, x, y, w, bh_n, title_pad, m->sel->name, 0);
+      if (title_pad > lrpad / 2)
+        drw_pic(drw, x + lrpad / 2, (bh - m->sel->ich) / 2,
+                m->sel->icw, m->sel->ich, m->sel->icon);
       if (m->sel->isfloating)
-        drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
+        drw_rect(drw, x + boxs, y + boxs, boxw, boxw, m->sel->isfixed, 0);
     } else {
-      drw_setscheme(drw, scheme[SchemeNorm]);
-      drw_rect(drw, x, y, w, bh_n, 1, 1);
+      drw_text(drw, x, y, w, bh_n, lrpad / 2, "Desktop", 0);
     }
   }
   drw_map(drw, m->barwin, 0, 0, barw - stw, bh);
@@ -2047,12 +2094,14 @@ void manage(Window w, XWindowAttributes *wa) {
   updatewmhints(c);
   	{
 		int format;
-		unsigned long *data, n, extra;
+		unsigned long *data = NULL, n, extra;
 		Monitor *m;
 		Atom atom;
 		if (XGetWindowProperty(dpy, c->win, netatom[NetClientInfo], 0L, 2L, False, XA_CARDINAL,
-				&atom, &format, &n, &extra, (unsigned char **)&data) == Success && n == 2) {
-			c->tags = *data;
+				&atom, &format, &n, &extra, (unsigned char **)&data) == Success && format == 32 && n == 2) {
+			/* Keep old workspaces 7–9 accessible after reducing the tag count. */
+			if (*data)
+				c->tags = (*data & TAGMASK) ? (*data & TAGMASK) : 1U << (LENGTH(tags) - 1);
 			for (m = mons; m; m = m->next) {
 				if (m->num == *(data+1)) {
 					c->mon = m;
@@ -2060,7 +2109,7 @@ void manage(Window w, XWindowAttributes *wa) {
 				}
 			}
 		}
-		if (n > 0)
+		if (data)
 			XFree(data);
 	}
 	setclienttagprop(c);
@@ -2100,6 +2149,53 @@ void mappingnotify(XEvent *e) {
   XRefreshKeyboardMapping(ev);
   if (ev->request == MappingKeyboard)
     grabkeys();
+}
+
+static void trackquicksettings(Window window) {
+  char title[64];
+
+  if (gettextprop(window, XA_WM_NAME, title, sizeof(title)) &&
+      strcmp(title, "Eww - quick-settings") == 0)
+    quicksettingswin = window;
+}
+
+void mapnotify(XEvent *e) {
+  XMapEvent *ev = &e->xmap;
+
+  if (ev->event == root && ev->override_redirect)
+    trackquicksettings(ev->window);
+}
+
+void handlepointerevent(XEvent *e) {
+  XGenericEventCookie *cookie = &e->xcookie;
+  Window root_return, child;
+  int x, y, window_x, window_y, button;
+  unsigned int state;
+  Monitor *m;
+
+  if (!quicksettingswin || !xinput_opcode || cookie->extension != xinput_opcode ||
+      cookie->evtype != XI_RawButtonPress || !XGetEventData(dpy, cookie))
+    return;
+  button = ((XIRawEvent *)cookie->data)->detail;
+  XFreeEventData(dpy, cookie);
+  if (button > Button3 ||
+      !XQueryPointer(dpy, root, &root_return, &child, &x, &y, &window_x, &window_y, &state) ||
+      child == quicksettingswin)
+    return;
+
+  /* The launcher and control group already handle their own toggle click. */
+  if (button == Button1) {
+    for (m = mons; m; m = m->next) {
+      if (child != m->barwin)
+        continue;
+      x -= m->wx + (floatbar ? m->gappov : 0);
+      if (x < (int)borderpx + bariconw ||
+          (x >= m->controlsx && x < m->controlsx + (int)LENGTH(barcontrols) * bariconw))
+        return;
+      break;
+    }
+  }
+  closequicksettings();
 }
 
 void maprequest(XEvent *e) {
@@ -2158,8 +2254,16 @@ void motionnotify(XEvent *e) {
   Monitor *m;
   XMotionEvent *ev = &e->xmotion;
 
-  if (ev->window == selmon->barwin) {
-		i = x = 0;
+  if (ev->window == selmon->barwin && tag_preview) {
+		i = 0;
+		x = borderpx + bariconw;
+		if (ev->x < x) {
+			if (selmon->previewshow) {
+				selmon->previewshow = 0;
+				showtagpreview(0);
+			}
+			return;
+		}
 		do
 			x += TEXTW(tags[i]);
 		while (ev->x >= x && ++i < LENGTH(tags));
@@ -2642,11 +2746,21 @@ void restack(Monitor *m) {
 
 void run(void) {
   XEvent ev;
+  static const char *displays[] = {
+    "/bin/sh", "-c", "exec \"$HOME/.config/chadwm/scripts/displays.sh\" --hotplug", NULL
+  };
   /* main event loop */
   XSync(dpy, False);
-  while (running && !XNextEvent(dpy, &ev))
-    if (handler[ev.type])
+  while (running && !XNextEvent(dpy, &ev)) {
+    if (randr_event && ev.type == randr_event + RRNotify &&
+        ((XRRNotifyEvent *)&ev)->subtype == RRNotify_OutputChange) {
+      XRROutputChangeNotifyEvent *output = (XRROutputChangeNotifyEvent *)&ev;
+      if (output->connection == RR_Connected)
+        spawn(&(Arg){.v = displays});
+    } else if (ev.type < LASTEvent && handler[ev.type]) {
       handler[ev.type](&ev); /* call handler */
+    }
+  }
 }
 
 void scan(void) {
@@ -2656,8 +2770,14 @@ void scan(void) {
 
   if (XQueryTree(dpy, root, &d1, &d2, &wins, &num)) {
     for (i = 0; i < num; i++) {
-      if (!XGetWindowAttributes(dpy, wins[i], &wa) || wa.override_redirect ||
-          XGetTransientForHint(dpy, wins[i], &d1))
+      if (!XGetWindowAttributes(dpy, wins[i], &wa))
+        continue;
+      if (wa.override_redirect) {
+        if (wa.map_state == IsViewable)
+          trackquicksettings(wins[i]);
+        continue;
+      }
+      if (XGetTransientForHint(dpy, wins[i], &d1))
         continue;
       if (wa.map_state == IsViewable || getstate(wins[i]) == IconicState)
         manage(wins[i], &wa);
@@ -2864,7 +2984,9 @@ void setmfact(const Arg *arg) {
 }
 
 void setup(void) {
-  int i;
+  int i, extension_event, extension_error, major = 2, minor = 2;
+  unsigned char pointermask[XIMaskLen(XI_RawButtonPress)] = {0};
+  XIEventMask input = { XIAllMasterDevices, sizeof(pointermask), pointermask };
   XSetWindowAttributes wa;
   Atom utf8string;
   struct sigaction sa;
@@ -2883,9 +3005,13 @@ void setup(void) {
   sh = DisplayHeight(dpy, screen);
   root = RootWindow(dpy, screen);
   drw = drw_create(dpy, screen, root, sw, sh);
+  baricons = drw_fontset_create(drw, bariconfonts, LENGTH(bariconfonts));
+  barcompacticons = drw_fontset_create(drw, barcompactfonts, LENGTH(barcompactfonts));
+  barbatteryicons = drw_fontset_create(drw, barbatteryfonts, LENGTH(barbatteryfonts));
   if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
     die("no fonts could be loaded.");
   lrpad = drw->fonts->h;
+  bariconw = lrpad + lrpad / 2;
   bh = drw->fonts->h + 2 + vertpadbar + borderpx * 2;
   th = vertpadtab;
  // bh_n = vertpadtab;
@@ -2965,6 +3091,17 @@ void setup(void) {
                   LeaveWindowMask | StructureNotifyMask | PropertyChangeMask;
   XChangeWindowAttributes(dpy, root, CWEventMask | CWCursor, &wa);
   XSelectInput(dpy, root, wa.event_mask);
+  if (XQueryExtension(dpy, "XInputExtension", &xinput_opcode, &extension_event, &extension_error) &&
+      XIQueryVersion(dpy, &major, &minor) == Success) {
+    XISetMask(pointermask, XI_RawButtonPress);
+    XISelectEvents(dpy, root, &input, 1);
+  } else {
+    xinput_opcode = 0;
+  }
+  if (XRRQueryExtension(dpy, &randr_event, &extension_error))
+    XRRSelectInput(dpy, root, RROutputChangeNotifyMask);
+  else
+    randr_event = 0;
   grabkeys();
   focus(NULL);
 }
@@ -3130,6 +3267,28 @@ void togglebar(const Arg *arg) {
   arrange(selmon);
 }
 
+void closequicksettings(void) {
+  static const char *command[] = {
+    "/bin/sh", "-c", "exec \"$HOME/.config/chadwm/scripts/panel-menu.sh\" close-quick-settings", NULL
+  };
+  spawn(&(Arg){.v = command});
+}
+
+void togglequicksettings(const Arg *arg) {
+  char monitor[16];
+  const char *command[] = {
+    "/bin/sh", "-c", "exec \"$HOME/.config/chadwm/scripts/panel-menu.sh\" quick-settings \"$1\"",
+    "quick-settings", monitor, NULL
+  };
+
+  if (quicksettingswin) {
+    closequicksettings();
+    return;
+  }
+  snprintf(monitor, sizeof(monitor), "%d", selmon->num);
+  spawn(&(Arg){.v = command});
+}
+
 void togglefloating(const Arg *arg) {
   if (!selmon->sel)
     return;
@@ -3267,6 +3426,8 @@ void unmapnotify(XEvent *e) {
   Client *c;
   XUnmapEvent *ev = &e->xunmap;
 
+  if (ev->window == quicksettingswin)
+    quicksettingswin = None;
   if ((c = wintoclient(ev->window))) {
     if (ev->send_event)
       setclientstate(c, WithdrawnState);
@@ -3361,9 +3522,8 @@ void updatebarpos(Monitor *m) {
       m->wh = m->wh - bh;
       m->by = m->topbar ? m->wy : m->wy + m->wh;
     }
-    if (m->topbar){
-      m->wy = floatbar?bh+gappoh:bh;
-    }
+    if (m->topbar)
+      m->wy = m->by + bh;
   } else
     m->by = -bh - m->gappoh;
 }
@@ -3522,9 +3682,25 @@ void updatesizehints(Client *c) {
 }
 
 void updatestatus(void) {
+  char *metrics, *links;
   if (!gettextprop(root, XA_WM_NAME, stext, sizeof(stext)))
     strcpy(stext, "dwm-" VERSION);
-  drawbar(selmon);
+  barclock[0] = '\0';
+  /* The tab-separated fields are the clock, metrics, and optional radio states. */
+  barwifi = barbluetooth = 1;
+  if ((metrics = strchr(stext, '\t'))) {
+    *metrics++ = '\0';
+    snprintf(barclock, sizeof(barclock), "%.*s", (int)sizeof(barclock) - 1, stext);
+    if ((links = strchr(metrics, '\t'))) {
+      *links++ = '\0';
+      if (strlen(links) == 2) {
+        barwifi = links[0] == '1';
+        barbluetooth = links[1] == '1';
+      }
+    }
+    memmove(stext, metrics, strlen(metrics) + 1);
+  }
+  drawbars();
   updatesystray();
 }
 
@@ -3591,7 +3767,7 @@ void updatesystray(void) {
                                        scheme[SchemeSel][ColBg].pixel);
     wa.event_mask = ButtonPressMask | ExposureMask;
     wa.override_redirect = True;
-    wa.background_pixel = scheme[SchemeNorm][ColBg].pixel;
+    wa.background_pixel = scheme[SchemeBar][ColBg].pixel;
     XSelectInput(dpy, systray->win, SubstructureNotifyMask);
     XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation],
                     XA_CARDINAL, 32, PropModeReplace,
@@ -3613,7 +3789,7 @@ void updatesystray(void) {
   }
   for (w = 0, i = systray->icons; i; i = i->next) {
     /* make sure the background color stays the same */
-    wa.background_pixel = scheme[SchemeNorm][ColBg].pixel;
+    wa.background_pixel = scheme[SchemeBar][ColBg].pixel;
     XChangeWindowAttributes(dpy, i->win, CWBackPixel, &wa);
     XMapRaised(dpy, i->win);
     w += systrayspacing;
@@ -3642,7 +3818,7 @@ void updatesystray(void) {
   XMapWindow(dpy, systray->win);
   XMapSubwindows(dpy, systray->win);
   /* redraw background */
-  XSetForeground(dpy, drw->gc, scheme[SchemeNorm][ColBg].pixel);
+  XSetForeground(dpy, drw->gc, scheme[SchemeBar][ColBg].pixel);
   XFillRectangle(dpy, systray->win, drw->gc, 0, 0, w, bh);
   XSync(dpy, False);
 }

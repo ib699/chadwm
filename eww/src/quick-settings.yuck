@@ -1,0 +1,153 @@
+(defpoll volume :interval "1s" :initial "0"
+  "scripts/system volume")
+(defpoll brightness :interval "1s" :initial "0"
+  "scripts/system backlight")
+(defpoll qs_hostname :interval "1h" "uname -n")
+(defpoll qs_os :interval "1h" "../scripts/panel-menu.sh os-name")
+(defpoll qs_wifi :interval "3s" :initial "Unavailable"
+  "../scripts/panel-menu.sh wifi-state")
+(defpoll qs_bluetooth :interval "3s" :initial "Unavailable"
+  "../scripts/panel-menu.sh bluetooth-state")
+(defpoll qs_wifi_link :interval "3s" :initial "Disconnected"
+  "../scripts/panel-menu.sh wifi-link")
+(defpoll qs_bluetooth_link :interval "3s" :initial "Disconnected"
+  "../scripts/panel-menu.sh bluetooth-link")
+(defpoll qs_muted :interval "1s" :initial "false"
+  "../scripts/panel-menu.sh mute-state")
+(defvar qs_power false)
+(defvar qs_confirm "")
+(defvar qs_notice "")
+
+(defwidget qs-header []
+  (box :class "qs-header" :space-evenly false :spacing 9
+    (box :orientation "v" :space-evenly false :spacing 2 :hexpand true :valign "center"
+      (label :class "qs-host" :text qs_hostname :halign "start")
+      (label :class "qs-caption" :text qs_os :halign "start"))
+    (box :class "qs-battery" :space-evenly false :spacing 6 :valign "center"
+      (label :class "qs-icon" :text "")
+      (label :text "${round(EWW_BATTERY.total_avg, 0)}%"))
+    (button :class "qs-close qs-icon" :tooltip "Close quick settings"
+            :onclick "../scripts/panel-menu.sh close-quick-settings"
+      "")))
+
+(defwidget qs-radio [icon title state command available enabled]
+  (button :class {enabled ? "qs-radio qs-radio-on" : "qs-radio"}
+          :onclick command :active available
+          :tooltip {available ? (enabled ? "Turn " + title + " off" : "Turn " + title + " on") : state}
+    (box :space-evenly false :spacing 8 :valign "center"
+      (label :class "qs-radio-icon qs-icon" :text icon :valign "center")
+      (box :orientation "v" :space-evenly false :spacing 2 :hexpand true :valign "center"
+        (label :class "qs-radio-name" :text title :halign "start")
+        (label :class "qs-caption" :text state :halign "start"))
+      (box :class "qs-switch" :space-evenly false :valign "center"
+        (box :class "qs-switch-knob" :hexpand true
+             :halign {enabled ? "end" : "start"} :valign "center")))))
+
+(defwidget qs-radios []
+  (box :spacing 8
+    (qs-radio :icon {qs_wifi_link == "Connected" ? "" : "󰤭"}
+      :title "Wi-Fi" :state {qs_wifi == "On" ? qs_wifi_link : qs_wifi}
+      :enabled {qs_wifi == "On"} :available {qs_wifi != "Unavailable"}
+      :command "../scripts/panel-menu.sh wifi-toggle; ${EWW_CMD} update qs_wifi=\"$(../scripts/panel-menu.sh wifi-state)\" qs_wifi_link=\"$(../scripts/panel-menu.sh wifi-link)\"")
+    (qs-radio :icon {qs_bluetooth_link == "Connected" ? "" : "󰂲"}
+      :title "Bluetooth" :state {qs_bluetooth == "On" ? qs_bluetooth_link : qs_bluetooth}
+      :enabled {qs_bluetooth == "On"} :available {qs_bluetooth == "On" || qs_bluetooth == "Off"}
+      :command "../scripts/panel-menu.sh bluetooth-toggle; ${EWW_CMD} update qs_bluetooth=\"$(../scripts/panel-menu.sh bluetooth-state)\" qs_bluetooth_link=\"$(../scripts/panel-menu.sh bluetooth-link)\"")))
+
+(defwidget qs-meter [title text value minimum command]
+  (box :orientation "v" :space-evenly false :spacing 7 :hexpand true
+    (box :space-evenly false
+      (label :class "qs-control-label" :text title :halign "start" :hexpand true)
+      (label :class "qs-value" :text text :halign "end"))
+    (scale :class "qs-scale" :hexpand true :min minimum :max 100
+           :round-digits 0 :value value :tooltip title :onchange command)))
+
+(defwidget qs-sliders []
+  (box :class "qs-card qs-levels" :orientation "v" :space-evenly false :spacing 11
+    (box :space-evenly false :spacing 10
+      (button :class {qs_muted ? "qs-level-icon qs-icon qs-muted" : "qs-level-icon qs-icon"}
+              :tooltip {qs_muted ? "Unmute" : "Mute"} :valign "center"
+              :onclick "../scripts/panel-menu.sh mute; ${EWW_CMD} update qs_muted=$(../scripts/panel-menu.sh mute-state)"
+        {qs_muted ? "󰝟" : ""})
+      (qs-meter :title "Volume" :text {qs_muted ? "Muted" : volume + "%"}
+                :value {volume > 100 ? 100 : volume} :minimum 0
+                :command "../scripts/panel-menu.sh volume {}"))
+    (box :class "qs-brightness" :space-evenly false :spacing 10
+      (label :class "qs-level-icon qs-icon" :text "" :valign "center")
+      (qs-meter :title "Brightness" :text "${brightness}%"
+                :value {brightness < 1 ? 1 : brightness} :minimum 1
+                :command "../scripts/panel-menu.sh brightness {}"))))
+
+(defwidget qs-setting [icon title command]
+  (button :class "qs-setting" :onclick command
+    (box :space-evenly false :spacing 9
+      (label :class "qs-setting-icon qs-icon" :text icon)
+      (label :text title :halign "start" :hexpand true)
+      (label :class "qs-external qs-icon" :text "󰏌"))))
+
+(defwidget qs-settings []
+  (box :orientation "v" :space-evenly false :spacing 7
+    (box :class "qs-card qs-settings" :orientation "v" :space-evenly false
+      (qs-setting :icon "" :title "Network settings"
+                  :command "../scripts/panel-menu.sh close-quick-settings; ../scripts/panel-menu.sh network-settings >/dev/null 2>&1 &")
+      (box :class "qs-divider")
+      (qs-setting :icon "" :title "Bluetooth settings"
+                  :command "../scripts/panel-menu.sh bluetooth-settings >/dev/null 2>&1 &"))
+    (revealer :reveal {qs_notice != ""} :transition "slidedown" :duration "120ms"
+      (label :class "qs-notice" :text qs_notice :wrap true :halign "start"))))
+
+(defwidget qs-action [icon title command]
+  (button :class "qs-action" :onclick command
+    (box :space-evenly false :spacing 7 :halign "center"
+      (label :class "qs-icon" :text icon)
+      (label :text title))))
+
+(defwidget qs-power-grid []
+  (box :orientation "v" :space-evenly false :spacing 6
+    (box :spacing 6
+      (qs-action :icon "󰤄" :title "Suspend"
+        :command "../scripts/panel-menu.sh close-quick-settings; ../scripts/panel-menu.sh suspend >/dev/null 2>&1 &")
+      (qs-action :icon "󰒲" :title "Hibernate"
+        :command "../scripts/panel-menu.sh close-quick-settings; ../scripts/panel-menu.sh hibernate >/dev/null 2>&1 &"))
+    (box :spacing 6
+      (qs-action :icon "󰑐" :title "Restart" :command "${EWW_CMD} update qs_confirm=reboot")
+      (qs-action :icon "" :title "Power off" :command "${EWW_CMD} update qs_confirm=poweroff"))))
+
+(defwidget qs-power-confirmation []
+  (box :orientation "v" :space-evenly false :spacing 8
+    (label :class "qs-control-label" :halign "start"
+      :text {qs_confirm == "reboot" ? "Restart the system?" : "Power off the system?"})
+    (box :spacing 6
+      (button :class "qs-action" :onclick "${EWW_CMD} update qs_confirm=''" "Cancel")
+      (button :class "qs-action qs-confirm"
+              :onclick "../scripts/panel-menu.sh close-quick-settings; ../scripts/panel-menu.sh ${qs_confirm}"
+        {qs_confirm == "reboot" ? "Restart" : "Power off"}))))
+
+(defwidget qs-footer []
+  (box :orientation "v" :space-evenly false :spacing 10
+    (qs-settings)
+    (box :spacing 8
+      (qs-action :icon "" :title "Lock"
+        :command "../scripts/panel-menu.sh close-quick-settings; ../scripts/panel-menu.sh lock >/dev/null 2>&1 &")
+      (qs-action :icon "" :title "Power"
+        :command "${EWW_CMD} update qs_power=true qs_confirm=''"))))
+
+(defwidget qs-power-panel []
+  (box :class "qs-card qs-power-card" :orientation "v" :space-evenly false :spacing 7
+    (box :space-evenly false :spacing 7
+      (label :class "qs-control-label" :text "Power" :halign "start" :hexpand true)
+      (button :class "qs-back" :onclick "${EWW_CMD} update qs_power=false qs_confirm=''" "Back"))
+    (literal :content {qs_confirm == "" ? "(qs-power-grid)" : "(qs-power-confirmation)"})))
+
+(defwidget quick-panel []
+  (box :class "quick-panel" :orientation "v" :space-evenly false :spacing 10
+    (qs-header)
+    (qs-radios)
+    (qs-sliders)
+    (literal :content {qs_power ? "(qs-power-panel)" : "(qs-footer)"})))
+
+(defwindow quick-settings
+  :geometry (geometry :anchor "top right" :x "-8px" :y "46px" :width "382px")
+  :stacking "fg"
+  :wm-ignore true
+  (quick-panel))
