@@ -255,7 +255,7 @@ static void dragmfact(const Arg *arg);
 static void dragcfact(const Arg *arg);
 static void drawbar(Monitor *m);
 static void drawbars(void);
-static int drawstatusbar(Monitor *m, int bh, char *text);
+static int drawstatusbar(int right, int bh, const char *text);
 static void drawtab(Monitor *m);
 static void drawtabs(void);
 static void enternotify(XEvent *e);
@@ -1042,8 +1042,8 @@ Monitor *dirtomon(int dir) {
   return m;
 }
 
-int drawstatusbar(Monitor *m, int bh, char *stext) {
-  int ret, i, w, x, len;
+int drawstatusbar(int right, int bh, const char *stext) {
+  int left, i, w, x, len;
   short isCode = 0;
   char *text;
   char *p;
@@ -1080,13 +1080,7 @@ int drawstatusbar(Monitor *m, int bh, char *stext) {
   text = p;
 
   w += horizpadbar;
-  if(floatbar){
-    ret = x = m->ww - m->gappov * 2 - borderpx - w;
-    x = m->ww - m->gappov * 2 - borderpx - w - getsystraywidth();
-  }else{
-    ret = x = m->ww -  borderpx - w;
-    x = m->ww - w - getsystraywidth();
-  }
+  left = x = right - w;
 
   drw_setscheme(drw, scheme[LENGTH(colors)]);
   drw->scheme[ColFg] = scheme[SchemeNorm][ColFg];
@@ -1156,7 +1150,7 @@ int drawstatusbar(Monitor *m, int bh, char *stext) {
   drw_setscheme(drw, scheme[SchemeNorm]);
   free(p);
 
-  return ret;
+  return left;
 }
 
 void dragcfact(const Arg *arg) {
@@ -1458,25 +1452,17 @@ void dragmfact(const Arg *arg) {
 }
 
 void drawbar(Monitor *m) {
-  int x, y = borderpx, w, sw = 0, stw = 0;
+  int x, y = borderpx, w, stw = 0;
   int bh_n = bh - borderpx * 2;
-  int mw;
-  if(floatbar){
-    mw = m->ww - m->gappov * 2 - borderpx * 2;
-  }else{
-    mw = m->ww - borderpx * 2;
-  }
+  int barw = m->ww - (floatbar ? m->gappov * 2 : 0);
+  int title_end;
   int boxs = drw->fonts->h / 9;
   int boxw = drw->fonts->h / 6 + 2;
   unsigned int i, occ = 0, urg = 0;
   Client *c;
 
   XSetForeground(drw->dpy, drw->gc, clrborder.pixel);
-  if(floatbar){
-    XFillRectangle(drw->dpy, drw->drawable, drw->gc, 0, 0, m->ww - m->gappov * 2, bh);
-  }else{
-    XFillRectangle(drw->dpy, drw->drawable, drw->gc, 0, 0, m->ww, bh);
-  }
+  XFillRectangle(drw->dpy, drw->drawable, drw->gc, 0, 0, barw, bh);
 
   if (showsystray && m == systraytomon(m))
     stw = getsystraywidth();
@@ -1484,10 +1470,10 @@ void drawbar(Monitor *m) {
   if (!m->showbar)
    		return;
 
-  /* draw status first so it can be overdrawn by tags later */
-  if (m == selmon) { /* status is only drawn on selected monitor */
-    sw = mw - drawstatusbar(m, bh_n, stext);
-  }
+  title_end = barw - stw - borderpx;
+  /* The title ends where the status begins on the selected monitor. */
+  if (m == selmon)
+    title_end = drawstatusbar(title_end, bh_n, stext);
 
   resizebarwin(m);
   for (c = m->clients; c; c = c->next) {
@@ -1523,7 +1509,7 @@ void drawbar(Monitor *m) {
 		x += w;
 	}
 
-  w = floatbar?mw + m->gappov * 2 - sw - stw - x:mw - sw - stw - x;
+  w = title_end - x;
   if (w > bh_n) {
     if (m->sel) {
       drw_setscheme(drw, scheme[m == selmon ? SchemeTitle : SchemeNorm]);
@@ -1533,14 +1519,10 @@ void drawbar(Monitor *m) {
         drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
     } else {
       drw_setscheme(drw, scheme[SchemeNorm]);
-      if(floatbar){
-        drw_rect(drw, x, y, w - m->gappov * 2, bh_n, 1, 1);
-      }else{
-        drw_rect(drw, x, y, w, bh_n, 1, 1);
-      }
+      drw_rect(drw, x, y, w, bh_n, 1, 1);
     }
   }
-  drw_map(drw, m->barwin, 0, 0, m->ww - stw, bh);
+  drw_map(drw, m->barwin, 0, 0, barw - stw, bh);
 }
 
 static uint32_t prealpha(uint32_t p) {

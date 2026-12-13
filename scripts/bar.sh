@@ -1,65 +1,72 @@
 #!/bin/dash
 
-# ^c$var^ = fg color
-# ^b$var^ = bg color
-
-interval=0
-
-# load colors
 . ~/.config/chadwm/scripts/bar_themes/tundra
+# . ~/.config/chadwm/scripts/bar_themes/nord
 
-cpu() {
-  cpu_val=$(grep -o "^[^ ]*" /proc/loadavg)
-
-  printf "^c$black^ ^b$green^ CPU"
-  printf "^c$white^ ^b$grey^ $cpu_val ^b$black^"
+# Keep each label and value together, with a six-pixel gap between groups.
+segment() {
+  printf '^b%s^^c%s^ %s ^c%s^%s ^d^^f6^' "$grey" "$1" "$2" "$white" "$3"
 }
 
 pkg_updates() {
-  #updates=$({ timeout 20 doas xbps-install -un 2>/dev/null || true; } | wc -l) # void
-  updates=$({ timeout 20 checkupdates 2>/dev/null || true; } | wc -l) # arch
-  # updates=$({ timeout 20 aptitude search '~U' 2>/dev/null || true; } | wc -l)  # apt (ubuntu, debian etc)
-
-  if [ -z "$updates" ]; then
-    printf "  ^c$green^    Fully Updated"
-  else
-    printf "  ^c$white^    $updates"" updates"
-  fi
+  command -v checkupdates >/dev/null || return
+  packages=$(timeout 20 checkupdates 2>/dev/null)
+  case $? in
+    0) count=$(printf '%s\n' "$packages" | wc -l)
+       segment "$blue" "" "$count" ;;
+    2) segment "$green" "" "Current" ;;
+  esac
 }
 
 battery() {
-  val="$(cat /sys/class/power_supply/BAT1/capacity)"
-  printf "^c$black^ ^b$red^ BAT"
-  printf "^c$white^ ^b$grey^ $val ^b$black^"
-
-}
-
-brightness() {
-  printf "^c$red^   "
-  printf "^c$red^%.0f\n" $(cat /sys/class/backlight/*/brightness)
-}
-
-mem() {
-  printf "^c$red^^b$black^  "
-  printf "^c$red^ $(free -h | awk '/^Mem/ { print $3 }' | sed s/i//g)"
+  for bat in /sys/class/power_supply/BAT*; do
+    [ -r "$bat/capacity" ] && read -r level < "$bat/capacity" || continue
+    state=
+    [ -r "$bat/status" ] && read -r state < "$bat/status"
+    color=$green
+    label=BAT
+    if [ "$state" = Charging ]; then
+      label=CHG
+      color=$blue
+    elif [ "$level" -le 20 ]; then
+      color=$red
+    fi
+    segment "$color" "$label" "$level%"
+  done
 }
 
 wlan() {
-	case "$(cat /sys/class/net/wl*/operstate 2>/dev/null)" in
-	up) printf "^c$black^ ^b$blue^ 󰤨 ^d^%s" " ^c$blue^Connected" ;;
-	down) printf "^c$black^ ^b$blue^ 󰤭 ^d^%s" " ^c$blue^Disconnected" ;;
-	esac
+  offline=
+  for device in /sys/class/net/wl*/operstate; do
+    [ -r "$device" ] && read -r state < "$device" || continue
+    if [ "$state" = up ]; then
+      segment "$blue" "󰤨" "Wi-Fi"
+      return
+    fi
+    offline=yes
+  done
+  [ -z "$offline" ] || segment "$red" "󰤭" "Offline"
 }
 
-clock() {
-	printf "^c$black^ ^b$darkblue^ 󱑆 "
-	printf "^c$black^^b$blue^ $(date '+%H:%M')  "
+render() {
+  printf '%s' "$updates"
+  read -r load rest < /proc/loadavg
+  segment "$green" LOAD "$load"
+  memory=$(LC_ALL=C free -h | awk '/^Mem:/ { sub(/i$/, "", $3); print $3 }')
+  segment "$blue" RAM "$memory"
+  wlan
+  battery
+  printf '^b%s^^c%s^ %s ^c%s^ 󱑆 ^c%s^%s ^d^' \
+    "$grey" "$white" "$(date '+%a %d %b')" "$blue" "$white" "$(date '+%H:%M')"
 }
 
+interval=0
+updates=
 while true; do
-
-  [ $interval = 0 ] || [ $(($interval % 3600)) = 0 ] && updates=$(pkg_updates)
-  interval=$((interval + 1))
-
-  sleep 1 && xsetroot -name "$updates $(cpu) $(battery) $(mem) $(wlan) $(clock)"
+  xsetroot -name "$(render)"
+  if [ "$interval" -eq 0 ]; then
+    updates=$(pkg_updates)
+  fi
+  interval=$(((interval + 1) % 3600))
+  sleep 1
 done
