@@ -1,11 +1,31 @@
-$panel: #1b1e24;
-$surface: #242933;
-$border: #343c49;
-$text: #edf1f7;
-$muted: #aeb9ca;
-$accent: #a8c9fa;
-$mint: #a5e0cb;
+$panel: #202327;
+$surface: #272b30;
+$control: #2e3339;
+$hover: #373f48;
+$pressed: #424d59;
+$border: #414851;
+$text: #edf1f5;
+$muted: #b8c2ce;
+$disabled-text: #969eaa;
+
+$accent: #a8ccfa;
+$enabled: #293848;
+$enabled-hover: #33475e;
+$enabled-pressed: #3d5772;
+$enabled-border: #526e89;
+
+$mint: #a5e0cc;
+$connected: #293d39;
+$connected-hover: #324d45;
+$connected-pressed: #3a5c51;
+$connected-border: #527a6a;
+
 $amber: #ebcf9c;
+$danger-text: #ffc8c2;
+$danger: #472e31;
+$danger-hover: #57363d;
+$danger-pressed: #664047;
+$danger-border: #86535b;
 
 .quick-settings {
   background-color: transparent;
@@ -16,13 +36,13 @@ $amber: #ebcf9c;
   color: $text;
   font-family: "DejaVu Sans";
   font-size: 13px;
-  border: 1px solid #3c4656;
+  border: 1px solid $border;
   border-radius: 17px;
   padding: 14px;
 }
 
 .quick-panel button {
-  background-color: $surface;
+  background-color: $control;
   background-image: none;
   border: 1px solid $border;
   border-radius: 10px;
@@ -30,20 +50,36 @@ $amber: #ebcf9c;
   box-shadow: none;
   text-shadow: none;
   padding: 0;
+
+  &:hover {
+    background-color: $hover;
+    border-color: #586574;
+  }
+
+  &:active {
+    background-color: $pressed;
+  }
+
+  &:focus {
+    outline: 1px solid $accent;
+    outline-offset: -3px;
+  }
+
+  &:disabled {
+    background-color: $surface;
+    border-color: $border;
+    color: $disabled-text;
+  }
 }
 
-.quick-panel button:hover {
-  background-color: #303948;
-  border-color: #4b5e76;
-}
+tooltip {
+  background-color: $hover;
+  border: 1px solid $border;
+  border-radius: 6px;
 
-.quick-panel button:active {
-  background-color: #39475c;
-}
-
-.quick-panel button:disabled {
-  color: #8c97a8;
-  background-color: #222630;
+  label {
+    color: $text;
+  }
 }
 
 .qs-header {
@@ -67,8 +103,8 @@ $amber: #ebcf9c;
 
 .qs-battery {
   color: $mint;
-  background-color: #243932;
-  border: 1px solid #355047;
+  background-color: $connected;
+  border: 1px solid $connected-border;
   border-radius: 10px;
   padding: 3px 8px;
   font-weight: bold;
@@ -96,27 +132,17 @@ $amber: #ebcf9c;
   border-radius: 12px;
 }
 
-.quick-panel .qs-radio-on {
-  background-color: #29374a;
-  border-color: #455d7a;
-}
-
-.quick-panel .qs-radio-on:hover {
-  background-color: #33465e;
-}
-
 .quick-panel .qs-radio-icon,
 .quick-panel .qs-level-icon {
   min-width: 30px;
   min-height: 30px;
   border-radius: 8px;
-  background-color: #303949;
+  background-color: $hover;
   color: $accent;
 }
 
-.quick-panel .qs-radio-on .qs-radio-icon {
-  background-color: #435b7b;
-  color: #e3edff;
+.quick-panel .qs-radio-icon {
+  color: $muted;
 }
 
 .qs-radio-name,
@@ -125,36 +151,21 @@ $amber: #ebcf9c;
   font-weight: bold;
 }
 
-.qs-switch {
-  min-width: 22px;
-  min-height: 13px;
-  background-color: #414958;
-  border-radius: 7px;
-  padding: 0 2px;
-}
-
-.qs-switch-knob {
-  min-width: 9px;
-  min-height: 9px;
-  background-color: #a6afbf;
-  border-radius: 5px;
-}
-
-.qs-radio-on .qs-switch {
-  background-color: #6b94c5;
-}
-
-.qs-radio-on .qs-switch-knob {
-  background-color: #f0f5ff;
-}
-
 .qs-levels {
   padding: 10px;
 }
 
 .quick-panel .qs-level-icon.qs-muted {
-  background-color: #443647;
-  color: #ebc0d8;
+  background-color: $control;
+  color: $muted;
+}
+
+.quick-panel button.qs-level-icon:hover {
+  background-color: $pressed;
+}
+
+.quick-panel button.qs-level-icon:active {
+  background-color: $enabled-pressed;
 }
 
 .qs-value {
@@ -167,7 +178,7 @@ $amber: #ebcf9c;
 }
 
 .qs-scale trough {
-  background-color: #454f62;
+  background-color: $pressed;
   border: none;
   border-radius: 4px;
   min-height: 5px;
@@ -190,12 +201,35 @@ $amber: #ebcf9c;
 
 .qs-scale slider {
   background-image: none;
-  background-color: #f0f4fa;
+  background-color: $text;
   border: none;
   border-radius: 7px;
   margin: -4px 0;
   min-width: 13px;
   min-height: 13px;
+}
+
+.qs-scale:hover slider,
+.qs-scale slider:active {
+  background-color: $accent;
+}
+
+.qs-brightness .qs-scale:hover slider,
+.qs-brightness .qs-scale slider:active {
+  background-color: $amber;
+}
+
+.qs-scale:focus trough {
+  outline: 1px solid $accent;
+  outline-offset: 2px;
+}
+
+.qs-volume-muted .qs-scale highlight {
+  background-color: $disabled-text;
+}
+
+.qs-volume-muted .qs-scale slider {
+  background-color: $muted;
 }
 
 .qs-settings {
@@ -211,7 +245,11 @@ $amber: #ebcf9c;
 }
 
 .quick-panel .qs-setting:hover {
-  background-color: #303949;
+  background-color: $hover;
+}
+
+.quick-panel .qs-setting:active {
+  background-color: $pressed;
 }
 
 .quick-panel .qs-setting-icon {
@@ -231,8 +269,9 @@ $amber: #ebcf9c;
 }
 
 .qs-notice {
-  background-color: #3b3031;
-  color: #f0cdc3;
+  background-color: $danger;
+  border: 1px solid $danger-border;
+  color: $danger-text;
   border-radius: 7px;
   padding: 7px 9px;
   font-size: 11px;
@@ -248,9 +287,30 @@ $amber: #ebcf9c;
   color: $accent;
 }
 
-.qs-power-card {
-  min-height: 112px;
-  padding: 7px 9px;
+.quick-panel .qs-power-chevron {
+  color: $muted;
+  font-size: 11px;
+}
+
+.quick-panel .qs-power-open {
+  background-color: $enabled;
+  border-color: $enabled-border;
+
+  &:hover {
+    background-color: $enabled-hover;
+  }
+
+  &:active {
+    background-color: $enabled-pressed;
+  }
+
+  .qs-power-chevron {
+    color: $accent;
+  }
+}
+
+.qs-power-options {
+  min-height: 74px;
 }
 
 .quick-panel .qs-back {
@@ -260,7 +320,273 @@ $amber: #ebcf9c;
 }
 
 .quick-panel .qs-confirm {
-  background-color: #573b42;
-  border-color: #94636e;
-  color: #ffe4e8;
+  background-color: $danger;
+  border-color: $danger-border;
+  color: $danger-text;
+
+  &:hover {
+    background-color: $danger-hover;
+  }
+
+  &:active {
+    background-color: $danger-pressed;
+  }
+}
+
+.quick-panel .qs-radio-split {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.quick-panel .qs-radio-arrow {
+  min-width: 29px;
+  border-radius: 0 12px 12px 0;
+  margin-left: -1px;
+  color: $muted;
+  font-size: 15px;
+}
+
+.quick-panel .qs-radio-on {
+  button:not(:disabled) {
+    background-color: $enabled;
+    border-color: $enabled-border;
+
+    &:hover {
+      background-color: $enabled-hover;
+    }
+
+    &:active {
+      background-color: $enabled-pressed;
+    }
+  }
+
+  .qs-radio-icon,
+  .qs-radio-arrow {
+    color: $accent;
+  }
+
+  .qs-radio-icon {
+    background-color: $enabled-hover;
+  }
+}
+
+.quick-panel .qs-radio-connected {
+  button:not(:disabled) {
+    background-color: $connected;
+    border-color: $connected-border;
+
+    &:hover {
+      background-color: $connected-hover;
+    }
+
+    &:active {
+      background-color: $connected-pressed;
+    }
+  }
+
+  .qs-radio-icon,
+  .qs-radio-arrow {
+    color: $mint;
+  }
+
+  .qs-radio-icon {
+    background-color: $connected-hover;
+  }
+}
+
+.quick-panel .qs-radio:disabled .qs-radio-icon {
+  background-color: $control;
+  color: $disabled-text;
+}
+
+.quick-panel .qs-radio-expanded .qs-radio-arrow {
+  box-shadow: inset 0 -2px currentColor;
+}
+
+.qs-section-card {
+  padding: 8px;
+}
+
+.qs-section-inline {
+  padding-top: 10px;
+}
+
+.qs-network-list {
+  padding: 1px;
+}
+
+.qs-network-row {
+  border-radius: 8px;
+}
+
+.quick-panel .qs-network-row .qs-network {
+  background-color: transparent;
+  border-color: transparent;
+  padding: 5px 7px;
+}
+
+.quick-panel .qs-network-row .qs-network:hover:not(:disabled) {
+  background-color: $hover;
+}
+
+.quick-panel .qs-network-row .qs-network:active:not(:disabled) {
+  background-color: $pressed;
+}
+
+.quick-panel .qs-network-row .qs-network:disabled .qs-setting-icon,
+.quick-panel .qs-network-row .qs-network:disabled .qs-caption,
+.quick-panel .qs-network-row .qs-network:disabled .qs-value {
+  color: $disabled-text;
+}
+
+.qs-network-connected {
+  background-color: $connected;
+}
+
+.quick-panel .qs-network-row.qs-network-connected .qs-network {
+  color: $text;
+
+  &:hover:not(:disabled) {
+    background-color: $connected-hover;
+  }
+
+  &:active:not(:disabled) {
+    background-color: $connected-pressed;
+  }
+
+  .qs-setting-icon,
+  .qs-caption,
+  .qs-value {
+    color: $mint;
+  }
+}
+
+.qs-row-options {
+  color: $mint;
+  font-size: 16px;
+}
+
+.qs-connection-menu {
+  padding: 0 7px 6px;
+}
+
+.quick-panel .qs-disconnect {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+  color: $danger-text;
+
+  &:hover:not(:disabled) {
+    background-color: $danger;
+    border-color: $danger-border;
+  }
+
+  &:active:not(:disabled) {
+    background-color: $danger-pressed;
+  }
+
+  &:disabled {
+    color: $disabled-text;
+  }
+}
+
+.qs-radio-empty {
+  color: $muted;
+  padding: 16px 5px;
+}
+
+.quick-panel.qs-large {
+  font-size: 16px;
+  padding: 18px;
+
+  .qs-host {
+    font-size: 23px;
+  }
+
+  .qs-caption,
+  .qs-value,
+  .qs-notice {
+    font-size: 13px;
+  }
+
+  .qs-radio-name,
+  .qs-control-label {
+    font-size: 15px;
+  }
+
+  .qs-icon {
+    font-size: 20px;
+  }
+
+  .qs-power-chevron {
+    font-size: 13px;
+  }
+
+  .qs-battery {
+    padding: 4px 10px;
+
+    .qs-icon {
+      font-size: 23px;
+    }
+  }
+
+  .qs-close {
+    min-width: 39px;
+    min-height: 39px;
+  }
+
+  .qs-radio {
+    min-height: 59px;
+    padding: 4px 10px;
+  }
+
+  .qs-radio-arrow {
+    min-width: 36px;
+  }
+
+  .qs-disconnect {
+    font-size: 13px;
+  }
+
+  .qs-radio-icon,
+  .qs-level-icon {
+    min-width: 37px;
+    min-height: 37px;
+  }
+
+  .qs-levels {
+    padding: 13px;
+  }
+
+  .qs-scale trough {
+    min-height: 7px;
+  }
+
+  .qs-scale slider {
+    min-width: 16px;
+    min-height: 16px;
+  }
+
+  .qs-setting {
+    min-height: 39px;
+    padding: 2px 9px;
+  }
+
+  .qs-external {
+    font-size: 15px;
+  }
+
+  .qs-action {
+    min-height: 40px;
+    font-size: 15px;
+  }
+
+  .qs-power-options {
+    min-height: 90px;
+  }
+
+  .qs-back {
+    min-height: 28px;
+    font-size: 13px;
+  }
 }

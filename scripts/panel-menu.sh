@@ -75,10 +75,16 @@ power_action() {
 case "$1" in
   quick-settings|bluetooth|network|audio|power)
     # Older ChadWM builds still call the individual menu actions.
-    exec eww open --toggle --screen "${2:-0}" quick-settings ;;
+    primary=$(xrandr --listmonitors 2>/dev/null |
+      awk '$2 ~ /\*/ { sub(/:$/, "", $1); print $1; exit }')
+    primary=${primary:-0}
+    screen=${2:-$primary}
+    panel_size=large
+    [ "$screen" = "$primary" ] || panel_size=compact
+    exec eww open --toggle --screen "$screen" --arg "panel_size=$panel_size" quick-settings ;;
   close-quick-settings)
     eww close quick-settings &&
-      eww update qs_power=false qs_confirm= qs_notice= ;;
+      eww update qs_confirm= qs_notice= qs_disconnect_target= qs_section_expanded=false qs_section_window=0 qs_section_height=0 ;;
   os-name)
     if [ -r /etc/os-release ]; then
       . /etc/os-release

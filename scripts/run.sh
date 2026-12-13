@@ -2,6 +2,11 @@
 
 "$HOME/.config/chadwm/scripts/displays.sh"
 
+# D-Bus-activated GTK apps need the display from this X11 session.
+if command -v dbus-update-activation-environment >/dev/null; then
+    dbus-update-activation-environment --systemd DISPLAY XAUTHORITY
+fi
+
 xrdb merge ~/.Xresources 
 xbacklight -set 10 &
 feh --bg-fill ~/.config/chadwm/chad.png &

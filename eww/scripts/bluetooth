@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""BlueZ controls for the inline Bluetooth list."""
+
+import argparse
+import fcntl
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+from quick_settings import panel_var, toggle_section, update_panel
+
+from gi.repository import Gio, GLib
+
+SERVICE = "org.bluez"
+ADAPTER = SERVICE + ".Adapter1"
+DEVICE = SERVICE + ".Device1"
+DEVICE_ID = re.compile(r"hci[0-9]+/dev_[0-9A-Fa-f]{2}(?:_[0-9A-Fa-f]{2}){5}")
+
+
+def call(bus, path, interface, method, parameters=None, timeout=3000):
+    return bus.call_sync(SERVICE, path, interface, method, parameters, None,
+                         Gio.DBusCallFlags.NO_AUTO_START, timeout, None)
+
+
+def managed_objects(bus):
+    return call(bus, "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects").unpack()[0]
+
+
+def dbus_error_message(error):
+    name = Gio.DBusError.get_remote_error(error)
+    return error.message.removeprefix(f"GDBus.Error:{name}: ")
+
+
+def snapshot(objects):
+    adapters = {path: interfaces[ADAPTER] for path, interfaces in objects.items() if ADAPTER in interfaces}
+    powered = {path for path, adapter in adapters.items() if adapter.get("Powered")}
+    devices = []
+    for path, interfaces in objects.items():
+        device = interfaces.get(DEVICE)
+        identifier = path.removeprefix("/org/bluez/")
+        if (not device or not DEVICE_ID.fullmatch(identifier)
+                or device.get("Adapter") not in powered or device.get("Blocked")):
+            continue
+        name = device.get("Alias") or device.get("Name") or "Unnamed device"
+        devices.append({
+            "id": identifier,
+            "name": "".join(char if char.isprintable() else " " for char in name).strip() or "Unnamed device",
+            "connected": device.get("Connected", False),
+            "paired": device.get("Paired", False),
+        })
+    devices.sort(key=lambda device: (not device["connected"], not device["paired"], device["name"].casefold()))
+    connected = [device["name"] for device in devices if device["connected"]]
+    return {"state": "On" if powered else "Off" if adapters else "Unavailable",
+            "name": connected[0] if connected else "", "devices": devices}
+
+
+def scan(bus, objects):
+    started = []
+    try:
+        for path, interfaces in objects.items():
+            if interfaces.get(ADAPTER, {}).get("Powered"):
+                call(bus, path, ADAPTER, "StartDiscovery")
+                started.append(path)
+        for _ in range(6):
+            if not started or not bluetooth_list_open():
+                break
+            time.sleep(1)
+    finally:
+        for path in started:
+            try:
+                call(bus, path, ADAPTER, "StopDiscovery")
+            except GLib.Error:
+                pass
+
+
+def bluetooth_list_open():
+    return panel_var("qs_section_expanded") == "true" and panel_var("qs_section") == "bluetooth"
+
+
+def toggle_power(bus, objects):
+    if snapshot(objects)["state"] == "Off":
+        subprocess.run(["rfkill", "unblock", "bluetooth"], check=False)
+        objects = managed_objects(bus)
+        power = True
+    else:
+        power = False
+    for path, interfaces in objects.items():
+        if ADAPTER in interfaces and interfaces[ADAPTER].get("Powered") != power:
+            arguments = GLib.Variant("(ssv)", (ADAPTER, "Powered", GLib.Variant("b", power)))
+            call(bus, path, "org.freedesktop.DBus.Properties", "Set", arguments)
+
+
+def start_pairing_agent():
+    # Use the Blueman applet already supplied by Bluetooth settings for passkey prompts.
+    try:
+        session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        session.call_sync("org.blueman.Applet", "/org/blueman/Applet", "org.blueman.Applet",
+                          "QueryPlugins", None, None, Gio.DBusCallFlags.NONE, 5000, None)
+    except GLib.Error:
+        # BlueZ can still use any other agent already registered on the system.
+        pass
+
+
+def connect_device(bus, path):
+    update_panel(qs_bluetooth_activity="Connecting…")
+    for _ in range(2):
+        try:
+            call(bus, path, DEVICE, "Connect", timeout=20000)
+        except GLib.Error as error:
+            if Gio.DBusError.get_remote_error(error) not in (
+                "org.bluez.Error.AlreadyConnected", "org.bluez.Error.InProgress",
+            ):
+                raise
+        # Pairing can report a connected link that drops before the profiles are ready.
+        time.sleep(1)
+        if managed_objects(bus).get(path, {}).get(DEVICE, {}).get("Connected"):
+            return
+    raise ValueError("The device disconnected during setup. Select Connect to try again.")
+
+
+def change_connection(bus, objects, action, identifier):
+    if not DEVICE_ID.fullmatch(identifier):
+        raise ValueError("Invalid Bluetooth device.")
+    path = "/org/bluez/" + identifier
+    device = objects.get(path, {}).get(DEVICE)
+    if not device:
+        raise ValueError("That device is no longer available. Try Refresh.")
+    if action == "disconnect":
+        if device.get("Connected"):
+            call(bus, path, DEVICE, "Disconnect", timeout=12000)
+        return
+    if not device.get("Paired"):
+        update_panel(qs_bluetooth_activity="Pairing…")
+        start_pairing_agent()
+        try:
+            call(bus, path, DEVICE, "Pair", timeout=60000)
+        except GLib.Error as error:
+            if Gio.DBusError.get_remote_error(error) != "org.bluez.Error.AlreadyExists":
+                raise ValueError(f"Pairing failed. {dbus_error_message(error)}") from error
+        trusted = GLib.Variant("(ssv)", (DEVICE, "Trusted", GLib.Variant("b", True)))
+        call(bus, path, "org.freedesktop.DBus.Properties", "Set", trusted)
+    connect_device(bus, path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=("status", "toggle-list", "toggle-power", "scan", "connect", "disconnect"))
+    parser.add_argument("identifier", nargs="?", default="")
+    args = parser.parse_args()
+    action = args.action
+    if action == "toggle-list":
+        if not toggle_section("bluetooth"):
+            return 0
+        action = "scan"
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        objects = managed_objects(bus)
+    except GLib.Error:
+        if action == "status":
+            print(json.dumps(snapshot({})))
+            return 0
+        update_panel(qs_bluetooth_notice="BlueZ is unavailable.")
+        return 1
+    if action == "status":
+        print(json.dumps(snapshot(objects), ensure_ascii=False))
+        return 0
+
+    if action == "scan" and (snapshot(objects)["state"] != "On" or not bluetooth_list_open()):
+        return 0
+    lock_name = "chadwm-bluetooth-scan.lock" if action == "scan" else "chadwm-bluetooth.lock"
+    with (Path(GLib.get_user_runtime_dir()) / lock_name).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        activity = {"toggle-power": "Changing Bluetooth power…",
+                    "connect": "Connecting…", "disconnect": "Disconnecting…"}
+        variable = "qs_bluetooth_scanning" if action == "scan" else "qs_bluetooth_activity"
+        update_panel(qs_bluetooth_notice="", **{variable: "true" if action == "scan" else activity[action]})
+        state = "Unavailable"
+        try:
+            if action == "scan":
+                scan(bus, objects)
+            elif action == "toggle-power":
+                toggle_power(bus, objects)
+            else:
+                change_connection(bus, objects, action, args.identifier)
+        except GLib.Error as error:
+            update_panel(qs_bluetooth_notice=dbus_error_message(error))
+            return 1
+        except ValueError as error:
+            update_panel(qs_bluetooth_notice=str(error))
+            return 1
+        finally:
+            try:
+                data = snapshot(managed_objects(bus))
+                state = data["state"]
+                update_panel(qs_bluetooth_data=json.dumps(data, ensure_ascii=False))
+            except GLib.Error:
+                pass
+            update_panel(**{variable: "false" if action == "scan" else ""})
+    if action == "toggle-power" and state == "On" and bluetooth_list_open():
+        return subprocess.run([sys.executable, __file__, "scan"], check=False).returncode
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
