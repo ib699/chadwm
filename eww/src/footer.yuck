@@ -13,17 +13,17 @@
   )
 
 (btn :name ""
-  :command "slock & doas zzz"
+  :command "slock &"
   :class "lock"
  )
 
  (btn :name wifi 
-   :command "iwgtk"
+   :command "nm-connection-editor &"
    :class "wifi"
   )
 
  (btn :name "" 
-    :command "doas zzz"
+    :command "systemctl suspend"
     :class "sleep"
   )
 ))
@@ -36,9 +36,9 @@
         :class 'brightness'
         :min 0
         :max 100
-        :value head_vol
+        :round-digits 0
         :value brightness
-        :onchange "light -S {}%"
+        :onchange "brightnessctl -c backlight set {}%"
         :hexpand true
       ))
   (btns)

@@ -21,14 +21,14 @@
         )
 
         (box :orientation 'v' :spacing 10
-        (box :class "btnbox" :orientation 'h' :space-evnly false :spacing 10
+        (box :class "btnbox" :orientation 'h' :space-evenly false :spacing 10
           (button :onclick "scripts/timer start &" "${timer? "": "" }")
           (button :onclick "scripts/timer restart &"  '')
              )
         
-        (box :class "btnbox" :orientation 'h' :space-evnly false :spacing 10
+        (box :class "btnbox" :orientation 'h' :space-evenly false :spacing 10
           (button :onclick "${EWW_CMD} update timer_min=${timer_min == 60? 60:timer_min + 1}"  "")
-          (button :onclick "${EWW_CMD} update timer_min=${timer_min == 0? 0:timer_min - 1}"  "")
+          (button :onclick "${EWW_CMD} update timer_min=${timer_min <= 1? 1:timer_min - 1}"  "")
              )
 )
 
@@ -36,7 +36,7 @@
           (scale 
         :min 0
         :max 100
-        :value 30
+        :value "${round(timer_min * 100 / 60, 0)}"
         :onchange "scripts/timer onchange {}%"
         :orientation 'v'
         :flipped true
@@ -56,7 +56,7 @@
       (scale 
         :min 0
         :max 100
-        :value 30
+        :value volume
           :onchange "pactl set-sink-volume @DEFAULT_SINK@ {}%"
         :orientation 'v'
         :flipped true

@@ -21,6 +21,7 @@ update_timer() {
     elapsed=$((currenttime - old_time + paused_elapsed))
   fi
 
+  [ "$countdownmin" -gt 0 ] || countdownmin=1
   total=$((countdownmin * 60))
   remaining=$((total - elapsed))
 
@@ -71,7 +72,8 @@ restart() {
 onchange() {
   per=${1%\%}
   mins=60
-  result=$((mins * per / 100))
+  result=$(((mins * per + 50) / 100))
+  [ "$result" -gt 0 ] || result=1
   eww -c . update timer_min=$result
 }
 

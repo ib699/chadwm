@@ -5,7 +5,10 @@
 ;   "scripts/system weather")
 ;
 
-(defpoll brightness :interval "1s"
+(defpoll volume :interval "1s" :initial "0"
+  "scripts/system volume")
+
+(defpoll brightness :interval "1s" :initial "0"
   "scripts/system backlight")
 
 ; pkg related 
