@@ -161,8 +161,11 @@ static const Key keys[] = {
 
     { MODKEY,                           XK_c,       spawn,          SHCMD("rofi -show drun") },
     { MODKEY,                           XK_Return,  spawn,          SHCMD("alacritty")},
-    { MODKEY|ShiftMask,                 XK_u,       togglequicksettings, {0} },
+    { MODKEY|ControlMask,                 XK_u,       togglequicksettings, {0} },
+    { MODKEY,                           XK_u,       spawn,          SHCMD("exec alacritty --hold -T 'Mount USB' -e \"$HOME/.config/chadwm/scripts/usb-media.py\" mount") },
+    { MODKEY|ShiftMask,               XK_u,       spawn,          SHCMD("exec alacritty --hold -T 'Unmount USB' -e \"$HOME/.config/chadwm/scripts/usb-media.py\" unmount") },
     { MODKEY|ShiftMask,                 XK_t,       spawn,          SHCMD("exec \"$HOME/.config/chadwm/scripts/theme-menu.sh\"") },
+    { MODKEY,                           XK_p,       spawn,          SHCMD("exec \"$HOME/.config/chadwm/scripts/displays.sh\"") },
     { ShiftMask,                        XK_space,   spawn,          {.v = langcmd } },
 
 

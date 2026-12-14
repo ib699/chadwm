@@ -82,17 +82,24 @@ If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.servi
 
 | Keys | Action |
 | --- | --- |
-| Alt+Shift+U | Toggle Quick Settings |
+| Alt+Ctrl+U | Toggle Quick Settings |
+| Alt+U | Mount a USB drive at `~/media` |
+| Alt+Shift+U | Unmount the USB drive from `~/media` |
 | Alt+Shift+T | Open the desktop theme switcher |
 | Alt+Enter | Open Alacritty |
 | Alt+C | Open Rofi |
 | Alt+1 to Alt+6 | Switch workspace |
 | Alt+, / Alt+. | Focus the previous or next monitor |
+| Alt+P | Refresh the display layout |
 | F6 / F7 | Lower or raise brightness |
 | Alt+L | Lock and hibernate |
 | Alt+Ctrl+Q | End the session |
 
 Click the network, Bluetooth, audio, or power icon in the bar to open Quick Settings. Use the Wi-Fi and Bluetooth arrows to browse connections. Right-click a connected row for **Disconnect**. **Power** expands its controls below the button.
+
+### USB drives
+
+**Alt+U** opens a terminal for the sudo prompt. If several USB filesystems are available, pick one in Rofi. The drive mounts at `~/media`, so that directory must be empty before mounting. A USB icon appears immediately to the left of the RAM icon while the drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. You can also run [`scripts/usb-media.py`](scripts/usb-media.py) with `mount` or `unmount` from your terminal.
 
 ## Wallpapers and bar themes
 
@@ -111,7 +118,7 @@ If upgrading an existing installation, [rebuild ChadWM](#customize) and start a 
 ## Customize
 
 - [`chadwm/config.def.h`](chadwm/config.def.h) sets keybindings, layouts, and colors for windows and tabs. [`scripts/bar_themes/`](scripts/bar_themes/) holds the switchable bar palettes, and [`scripts/wallpapers.tsv`](scripts/wallpapers.tsv) groups the wallpapers.
-- [`scripts/displays.sh`](scripts/displays.sh) handles the primary display and external scaling. Run `xrandr --query` to find your connector names.
+- [`scripts/displays.sh`](scripts/displays.sh) keeps the laptop display primary and extends the desktop to newly connected displays on its right. ChadWM runs it when an output connects. After unplugging a monitor, press **Alt+P** or run `~/.config/chadwm/scripts/displays.sh` to turn off the disconnected output and shrink the desktop. The `DP-2` preset keeps its 1080p mode and 1.25× scale.
 - [`scripts/run.sh`](scripts/run.sh) starts the session, sets the desktop wallpaper, and launches the compositor, Eww, and the bar.
 - [`scripts/bar.sh`](scripts/bar.sh) controls the clock, battery, RAM, updates, and connection indicators.
 - [`eww/eww.yuck`](eww/eww.yuck) controls the panel layout, and [`eww/eww.scss`](eww/eww.scss) controls its colors. Run `eww reload` to apply changes.

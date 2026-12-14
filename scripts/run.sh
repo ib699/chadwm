@@ -7,7 +7,10 @@ if ! command -v chadwm >/dev/null; then
     exit 1
 fi
 
+# Keep the root window dark while XRandR configures the displays.
+xsetroot -solid '#25282d'
 "$project_dir/scripts/displays.sh"
+"$project_dir/scripts/theme-menu.sh" --restore
 
 # D-Bus-activated GTK apps need the display from this X11 session.
 if command -v dbus-update-activation-environment >/dev/null; then
@@ -18,7 +21,6 @@ fi
 if command -v xbacklight >/dev/null; then
     xbacklight -set 10 &
 fi
-"$project_dir/scripts/theme-menu.sh" --restore &
 xset r rate 200 50 &
 
 if command -v xcompmgr >/dev/null; then

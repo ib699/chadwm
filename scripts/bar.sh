@@ -106,6 +106,7 @@ render() {
   # ChadWM draws the fields on opposite sides of the title area.
   printf '%s\t' "$(LC_TIME=C date '+%a %d %b - %H:%M')"
   [ -z "$updates" ] || segment "$blue" "" "$updates"
+  [ "$usb_mounted" = yes ] && segment "$green" "" "" "^j^"
   memory=$(LC_ALL=C free -h | awk '/^Mem:/ { sub(/i$/, "", $3); print $3 }')
   [ -z "$memory" ] || segment "$blue" "" "$memory" "^i^"
   battery
@@ -115,11 +116,16 @@ render() {
 interval=0
 updates=
 links=00
+usb_mounted=no
 panel_commands="$script_dir/panel-menu.sh"
 while true; do
   load_theme
   if [ $((interval % 3)) -eq 0 ]; then
     links=$("$panel_commands" status-links)
+    usb_mounted=no
+    if mountpoint -q -- "$HOME/media" && "$script_dir/usb-media.py" status 2>/dev/null; then
+      usb_mounted=yes
+    fi
   fi
   xsetroot -name "$(render)" || break
   if [ "$interval" -eq 0 ]; then
