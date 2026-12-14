@@ -138,7 +138,7 @@ static const Layout layouts[] = {
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
 
 /* custom launchers*/
-static const char *langcmd[]  = { "/bin/bash", "/home/lwall/.config/chadwm/.shortcut", NULL };
+static const char *langcmd[]  = { "/bin/sh", "-c", "exec \"$HOME/.config/chadwm/.shortcut\"", NULL };
 static const char *screenshotcmd[]  = { "flameshot", "gui", NULL };
 
 /* commands */
@@ -162,6 +162,7 @@ static const Key keys[] = {
     { MODKEY,                           XK_c,       spawn,          SHCMD("rofi -show drun") },
     { MODKEY,                           XK_Return,  spawn,          SHCMD("alacritty")},
     { MODKEY|ShiftMask,                 XK_u,       togglequicksettings, {0} },
+    { MODKEY|ShiftMask,                 XK_t,       spawn,          SHCMD("exec \"$HOME/.config/chadwm/scripts/theme-menu.sh\"") },
     { ShiftMask,                        XK_space,   spawn,          {.v = langcmd } },
 
 

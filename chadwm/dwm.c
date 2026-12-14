@@ -23,6 +23,7 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xproto.h>
+#include <X11/Xresource.h>
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
 #include <X11/extensions/XInput2.h>
@@ -2513,6 +2514,54 @@ void pop(Client *c) {
   arrange(c->mon);
 }
 
+static void updatebarcolors(void) {
+  enum { Background, Foreground, Muted, Accent, Selected, OccupiedText, Occupied, Count };
+  char palette[Count][8], extra[2], *type;
+  XTextProperty prop;
+  XrmDatabase resources;
+  XrmValue value;
+  Monitor *m;
+  unsigned int i, j;
+  const char *names[][2] = {
+    { palette[Foreground], palette[Background] },
+    { palette[Muted], palette[Background] },
+    { palette[Accent], palette[Background] },
+    { palette[Accent], palette[Selected] },
+    { palette[OccupiedText], palette[Occupied] },
+  };
+
+  if (!XGetTextProperty(dpy, root, &prop, XA_RESOURCE_MANAGER) || !prop.value)
+    return;
+  resources = XrmGetStringDatabase((char *)prop.value);
+  XFree(prop.value);
+  if (!resources)
+    return;
+  if (!XrmGetResource(resources, "chadwm.barPalette", "Chadwm.BarPalette", &type, &value) ||
+      sscanf(value.addr, "%7s %7s %7s %7s %7s %7s %7s %1s",
+             palette[0], palette[1], palette[2], palette[3],
+             palette[4], palette[5], palette[6], extra) != Count) {
+    XrmDestroyDatabase(resources);
+    return;
+  }
+  XrmDestroyDatabase(resources);
+
+  for (i = 0; i < Count; i++)
+    if (palette[i][0] != '#' || strlen(palette[i]) != 7 ||
+        strspn(palette[i] + 1, "0123456789abcdefABCDEF") != 6)
+      return;
+
+  for (i = 0; i < LENGTH(names); i++)
+    for (j = 0; j < LENGTH(names[i]); j++) {
+      Clr *color = &scheme[SchemeBar + i][j];
+      XftColorFree(dpy, DefaultVisual(dpy, screen), DefaultColormap(dpy, screen), color);
+      drw_clr_create(drw, color, names[i][j]);
+    }
+
+  for (m = mons; m; m = m->next)
+    if (m->barwin)
+      XSetWindowBackground(dpy, m->barwin, scheme[SchemeBar][ColBg].pixel);
+}
+
 void propertynotify(XEvent *e) {
   Client *c;
   Window trans;
@@ -2529,6 +2578,11 @@ void propertynotify(XEvent *e) {
   }
   if ((ev->window == root) && (ev->atom == XA_WM_NAME))
     updatestatus();
+  else if (ev->window == root && ev->atom == XA_RESOURCE_MANAGER) {
+    updatebarcolors();
+    drawbars();
+    updatesystray();
+  }
   else if (ev->state == PropertyDelete)
     return; /* ignore */
   else if ((c = wintoclient(ev->window))) {
@@ -3060,6 +3114,8 @@ void setup(void) {
   for (i = 0; i < LENGTH(colors); i++)
     scheme[i] = drw_scm_create(drw, colors[i], 3);
   drw_clr_create(drw, &clrborder, col_borderbar);
+  XrmInitialize();
+  updatebarcolors();
   /* init system tray */
   updatesystray();
   /* init bars */

@@ -1,18 +1,33 @@
 #!/bin/sh
 
-"$HOME/.config/chadwm/scripts/displays.sh"
+project_dir="$HOME/.config/chadwm"
+
+if ! command -v chadwm >/dev/null; then
+    printf 'ChadWM is missing from PATH. Build and install it from %s/chadwm.\n' "$project_dir" >&2
+    exit 1
+fi
+
+"$project_dir/scripts/displays.sh"
 
 # D-Bus-activated GTK apps need the display from this X11 session.
 if command -v dbus-update-activation-environment >/dev/null; then
     dbus-update-activation-environment --systemd DISPLAY XAUTHORITY
 fi
 
-xrdb merge ~/.Xresources 
-xbacklight -set 10 &
-feh --bg-fill ~/.config/chadwm/chad.png &
+[ ! -r "$HOME/.Xresources" ] || xrdb merge "$HOME/.Xresources"
+if command -v xbacklight >/dev/null; then
+    xbacklight -set 10 &
+fi
+"$project_dir/scripts/theme-menu.sh" --restore &
 xset r rate 200 50 &
-picom --config "$HOME/.config/chadwm/picom.conf" &
+
+if command -v xcompmgr >/dev/null; then
+    xcompmgr -c -C -t -5 -l -5 -r 8 -o 0.50 &
+fi
+
 eww daemon </dev/null >/dev/null 2>&1 &
 
-dash ~/.config/chadwm/scripts/bar.sh &
-while type chadwm >/dev/null; do chadwm && continue || break; done
+"$project_dir/scripts/bar.sh" &
+while chadwm; do
+    :
+done

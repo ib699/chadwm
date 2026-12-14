@@ -1,145 +1,140 @@
-# chadwm (Initial look)
+# ChadWM
 
-<img src="https://github.com/siduck/chadwm/blob/screenshots/screenshots/initial_look.png">
-<img src="https://github.com/siduck/chadwm/blob/screenshots/screenshots/col_layout.png">
+An X11 desktop with six workspaces, a built-in status bar, and an Eww panel for Wi-Fi, Bluetooth, audio, brightness, and power. Based on [siduck/chadwm](https://github.com/siduck/chadwm).
 
-<img src="https://github.com/siduck/chadwm/blob/screenshots/screenshots/occ_act_tags.png">
-(empty workspaces have their color greyed out)
+[Install](#install-on-arch-linux) · [Shortcuts](#shortcuts) · [Themes](#wallpapers-and-bar-themes) · [Customize](#customize)
 
-- NOTE: This is vanilla dwm bar (status2d patch for setting colors) not dwmblocks or polybar. 
-<img src="https://github.com/siduck/chadwm/blob/screenshots/screenshots/chadwm.png">
-- The small widget on the top right is an eww widget and thats old! I've improved the eww widget.
-<img src='https://i.redd.it/t1pvmqlq3oc81.png'>
-(catppuccin theme)
-<img src="https://github.com/siduck/chadwm/blob/screenshots/screenshots/gruvchad.png">
-(gruvbox material dark)
+![ChadWM desktop preview](assets/wallpaper%203.png)
 
-# Tag preview (while hovering tag icon)
+![ChadWM desktop with an alternate wallpaper](assets/wallpaper.png)
 
-https://user-images.githubusercontent.com/59060246/223068062-d3c9847a-8713-42c7-bc9d-07247a0486a8.mp4
+## Install on Arch Linux
 
-# Requirements
+### Install the base packages and Eww
 
-- dash (shell)
-- imlib2 
-- xsetroot package (status2d uses this to add colors on dwmbar)
-- JetbrainsMono Nerd Font or any nerd font but dont forget to set it in config.def.h
-- Make sure to setup your terminal's theme accordingly do chadwm's theme such as nord, onedark etc...
-
-## Other requirements
-- picom
-- feh
-- acpi
-- rofi
-
-# Install
-
-```
-git clone https://github.com/siduck/chadwm --depth 1  ~/.config/chadwm
-cd ~/.config/chadwm/
-mv eww ~/.config
-cd chadwm
-sudo make install
-```
-(Note: chmod +x all of the scripts)
-
-# Run chadwm
-
-## With startx
-
-```shell
-startx ~/.config/chadwm/scripts/run.sh
+```sh
+sudo pacman -S --needed base-devel git libx11 libxinerama libxft libxrender \
+  libxi libxrandr fontconfig freetype2 imlib2
+sudo pacman -S --needed xorg-server xorg-xinit xorg-xrandr xorg-xrdb \
+  xorg-xset xorg-xsetroot xorg-setxkbmap dash feh ttf-jetbrains-mono-nerd \
+  rofi alacritty psmisc
 ```
 
-## With sx
+For Quick Settings, install [`eww` from the AUR](https://aur.archlinux.org/packages/eww) with your preferred AUR helper, or follow [Eww’s X11 build guide](https://elkowar.github.io/eww/eww.html). Check that `eww --version` runs.
 
-```shell
-sx sh ~/.config/chadwm/scripts/run.sh
+### Build ChadWM and link Quick Settings
+
+The keybindings and session scripts expect the checkout at `~/.config/chadwm`. If it already exists there, start at `make`.
+
+```sh
+mkdir -p "$HOME/.config"
+git clone https://github.com/ib699/chadwm.git "$HOME/.config/chadwm"
+make -C "$HOME/.config/chadwm/chadwm"
+sudo make -C "$HOME/.config/chadwm/chadwm" install
 ```
 
-(Make an alias for this :v)
+Link Eww so edits in the repo take effect when you reload it. If you have an existing Eww config, move it to a backup path first. Skip the link command if it already points to this checkout.
 
-```shell
-alias chadwm='startx ~/.config/chadwm/scripts/run.sh'
+```sh
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$config_home"
+ln -sT "$HOME/.config/chadwm/eww" "$config_home/eww"
 ```
 
-## With Display Manager
+### Start ChadWM
 
-- Create a desktop entry (make sure to change `user` with your user):
+From a text console, run:
 
-```shell
-sudo touch /usr/share/xsessions/chadwm.desktop  
+```sh
+startx "$HOME/.config/chadwm/scripts/run.sh"
 ```
 
-```
+<details>
+<summary>Start from a graphical login screen</summary>
+
+Create `/usr/share/xsessions/chadwm.desktop` with the following content. Replace `/home/YOUR_USER` with your absolute home directory, then select **ChadWM** at login.
+
+```ini
 [Desktop Entry]
-Name=chadwm
-Comment=dwm made beautiful 
-Exec=/home/user/.config/chadwm/scripts/./run.sh 
-Type=Application 
+Name=ChadWM
+Exec=/home/YOUR_USER/.config/chadwm/scripts/run.sh
+Type=Application
 ```
 
-- [wallpaper](https://github.com/siduck/chadwm/blob/screenshots/screenshots/chad.png)
+</details>
 
-# Recompile
+## Enable the features you use
 
-- You need to recompile dwm after every change you make to its source code.
+| Feature | Arch packages | Setup |
+| --- | --- | --- |
+| Wi-Fi | `networkmanager`, `python-gobject`, `nm-connection-editor` | NetworkManager must manage the adapter. The editor package is for the **Network settings** button. |
+| Bluetooth | `bluez`, `blueman`, `python-gobject` | Start `bluetooth.service`. Blueman handles pairing prompts. |
+| Audio | `libpulse` | Provides `pactl`. Use a running PulseAudio server or PipeWire with `pipewire-pulse` and `wireplumber`. |
+| Brightness | `brightnessctl` | Requires a backlight device. If installed, `xorg-xbacklight` also sets the initial brightness on supported displays. |
+| Lock and sleep | `slock` | ChadWM uses systemd for suspend and hibernate. Configure hibernation on your system before using it. |
+| Update count | `pacman-contrib` | Adds the `checkupdates` command used by the bar. |
+| Shadows and transparency | `xcompmgr` | Starts automatically when installed. |
+| Extra shortcuts | `flameshot`, `chromium`, `thunar` | Powers Print Screen, Alt+D, and Alt+E respectively. |
 
+If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.service`. If NetworkManager is your chosen network manager, run `sudo systemctl enable --now NetworkManager.service`. Migrate any existing connections before switching from another network service.
+
+## Shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Alt+Shift+U | Toggle Quick Settings |
+| Alt+Shift+T | Open the desktop theme switcher |
+| Alt+Enter | Open Alacritty |
+| Alt+C | Open Rofi |
+| Alt+1 to Alt+6 | Switch workspace |
+| Alt+, / Alt+. | Focus the previous or next monitor |
+| F6 / F7 | Lower or raise brightness |
+| Alt+L | Lock and hibernate |
+| Alt+Ctrl+Q | End the session |
+
+Click the network, Bluetooth, audio, or power icon in the bar to open Quick Settings. Use the Wi-Fi and Bluetooth arrows to browse connections. Right-click a connected row for **Disconnect**. **Power** expands its controls below the button.
+
+## Wallpapers and bar themes
+
+Press **Alt+Shift+T** or run `~/.config/chadwm/scripts/theme-menu.sh`. The switcher uses your Rofi launcher theme. Pick **Match wallpaper and desktop colors** to browse wallpapers that go with a palette, or use **Change wallpaper** and **Change desktop colors** independently. Desktop colors apply to the bar and Quick Settings. Your selection is saved in `${XDG_STATE_HOME:-$HOME/.local/state}/chadwm/theme` and restored at login.
+
+The menu groups **24 images** from the [ML4W wallpaper collection](https://github.com/mylinuxforwork/wallpaper) across the eight bar palettes. Choose **Download ML4W wallpapers** once, or run the command below. It uses `curl` and stores the images in the checkout’s ignored `wallpapers/` directory.
+
+```sh
+~/.config/chadwm/scripts/theme-menu.sh --download
 ```
-cd ~/.config/chadwm/chadwm
-rm config.h
+
+The bar blends between palettes. Wallpapers fade in with an active X11 compositor such as `xcompmgr` and Python GTK bindings (`python-gobject` and `gtk3` on Arch). Without those, wallpaper changes apply immediately.
+
+If upgrading an existing installation, [rebuild ChadWM](#customize) and start a fresh session once to load the shortcut and live bar colors. Subsequent switches apply in the running session.
+
+## Customize
+
+- [`chadwm/config.def.h`](chadwm/config.def.h) sets keybindings, layouts, and colors for windows and tabs. [`scripts/bar_themes/`](scripts/bar_themes/) holds the switchable bar palettes, and [`scripts/wallpapers.tsv`](scripts/wallpapers.tsv) groups the wallpapers.
+- [`scripts/displays.sh`](scripts/displays.sh) handles the primary display and external scaling. Run `xrandr --query` to find your connector names.
+- [`scripts/run.sh`](scripts/run.sh) starts the session, sets the desktop wallpaper, and launches the compositor, Eww, and the bar.
+- [`scripts/bar.sh`](scripts/bar.sh) controls the clock, battery, RAM, updates, and connection indicators.
+- [`eww/eww.yuck`](eww/eww.yuck) controls the panel layout, and [`eww/eww.scss`](eww/eww.scss) controls its colors. Run `eww reload` to apply changes.
+- Try the bundled [Rofi theme](rofi/config.rasi) with `rofi -config "$HOME/.config/chadwm/rofi/config.rasi" -show drun`.
+
+<details>
+<summary>Rebuild after editing config.def.h</summary>
+
+Save any local changes to the generated `config.h` before copying over it.
+
+```sh
+cd "$HOME/.config/chadwm/chadwm"
+cp config.def.h config.h
+make
 sudo make install
 ```
 
-# Change themes
+Start a new ChadWM session to load the rebuilt binary.
 
-- Bar  : in bar.sh (line 9) and config.def.h (line 35)
-- eww  : in eww.scss (line 1)
-- rofi : in config.rasi (line 15)
+</details>
 
-# Eww
+## Troubleshooting
 
-- First, make sure you have copied the eww directory to your config:
-
-```
-cp -r ~/.config/chadwm/eww ~/.config/
-```
-
-- To launch the eww widget, you need the following command:
-
-```
-eww open eww
-```
-(Note: I use only alsa on my system so audio scripts on widget are alsa related, modify them to support pulseaudio)
-
-- It could be a good idea to add these lines to your autostart file, located at ~/.config/chadwm/scripts/run.sh
-
-# Credits
-
-- HUGE THANKS to [eProTaLT83](https://www.reddit.com/user/eProTaLT83). I wanted certain features in dwm like tabbar in monocle, tagpreview etc and he implemented my ideas and created patches for me! I can't even count the number of times he has helped me :v
-- @fitrh helped with [colorful tag patch](https://github.com/fitrh/dwm/issues/1)
-- [6gk](https://github.com/6gk/fet.sh), eww's pure posix fetch functions taken from here
-- [mafetch](https://github.com/fikriomar16/mafetch), modified version of this was used as fetch in the screenshots
-
-# Patches
-
-- [systray](https://gitlab.com/-/snippets/2184056)
-- systray iconsize
-- barpadding 
-- bottomstack
-- cfacts
-- dragmfact 
-- dragcfact (took from [bakkeby's build](https://github.com/bakkeby/dwm-flexipatch))
-- fibonacci
-- gaplessgrid
-- horizgrid
-- movestack 
-- vanity gaps
-- colorful tags
-- statuspadding 
-- status2d
-- underline tags
-- notitle
-- winicon
-- [preserveonrestart](https://github.com/PhyTech-R0/dwm-phyOS/blob/master/patches/dwm-6.3-patches/dwm-preserveonrestart-6.3.diff). This patch doesnt let all windows mix up into tag 1 after restarting dwm.
-- shiftview
+- **ChadWM doesn't start.** Run `command -v chadwm`. The default install location is `/usr/local/bin/chadwm`.
+- **Quick Settings doesn't open.** Check that `eww list-windows` shows `quick-settings`. To test the launcher, run `~/.config/chadwm/scripts/panel-menu.sh quick-settings` from the X11 session. Check `eww logs` for errors.
+- **Wi-Fi or Bluetooth is missing.** Check that the corresponding service is active and the adapter is available. The feature table above lists the packages for each control.

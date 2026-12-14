@@ -1,10 +1,9 @@
 configuration{
     modi: "run,drun,window";
     lines: 5;
-    font: "Iosevka 12";
+    font: "JetBrainsMono Nerd Font Mono 12";
     show-icons: true;
-    icon-theme: "Paper Mono";
-    terminal: "st";
+    terminal: "alacritty";
     drun-display-format: "{icon} {name}";
     location: 0;
     disable-history: false;
@@ -12,7 +11,7 @@ configuration{
     display-drun: "   Apps ";
 }
 
-@theme "everblush"
+@theme "themes/everblush.rasi"
 
 element-text, element-icon , mode-switcher {
     background-color: inherit;

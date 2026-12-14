@@ -2,10 +2,14 @@
 
 # tundra-alt colors
 
-black=#111827
+black=#25282D
 green=#A8C5B3
 white=#E6EDF3
-grey=#303542
+grey=#353C4B
 blue=#A5B4FC
 red=#FCA5A5
 darkblue=#7f92ee
+muted=#B8C2D2
+accent=#A8CCFA
+occupied=#293D3B
+occupied_text=#9DD8C7

@@ -1,39 +1,11 @@
 #!/bin/sh
-#
-pkgUpdates() {
-  # updates=$(xbps-install -S -un | cut -d' ' -f2 | sort | uniq -c | xargs)
-  updates=$(checkupdates 2>/dev/null | wc -l) # arch
-
-  if [ -z "$updates" ]; then
-    echo "0"
-  else
-    echo "$updates"
-  fi
-}
-
-
-backlight() {
-  brightnessctl -c backlight -m | awk -F, 'NR == 1 {print $4 + 0} END {if (!NR) print 0}'
-}
-
-volume() {
-  LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ | awk '/%/ {print $5 + 0; found=1; exit} END {if (!found) print 0}'
-}
-
-wifi() {
-  case "$(cat /sys/class/net/wl*/operstate 2>/dev/null)" in
-  up) printf "" ;;
-  down) printf "󰤭" ;;
-  esac
-}
-
-weather() {
-  CITY=$(curl -s ipinfo.io/city)
-  COUNTRY=$(curl -s ipinfo.io/country)
-
-  LOCATION="${CITY},${COUNTRY}"
-  WEATHER_INFO=$(curl -s "wttr.in/${LOCATION}?format=%c+%t")
-  echo "$WEATHER_INFO"
-}
-
-"$@"
+case "$1" in
+    backlight)
+        brightnessctl -c backlight -m 2>/dev/null |
+            awk -F, 'NR == 1 {print $4 + 0} END {if (!NR) print 0}'
+        ;;
+    volume)
+        LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null |
+            awk '/%/ {print $5 + 0; found=1; exit} END {if (!found) print 0}'
+        ;;
+esac
