@@ -23,6 +23,16 @@ if command -v xbacklight >/dev/null; then
 fi
 xset r rate 200 50 &
 
+# Increase movement speed on libinput mice and touchpads.
+if command -v xinput >/dev/null; then
+    pointer_ids=$(LC_ALL=C xinput list --short | sed -n 's/.*id=\([0-9][0-9]*\).*slave[[:space:]]*pointer.*/\1/p')
+    for pointer_id in $pointer_ids; do
+        case "$(xinput list-props "$pointer_id")" in
+            *'libinput Accel Speed ('*) xinput set-prop "$pointer_id" 'libinput Accel Speed' 0.4 ;;
+        esac
+    done
+fi
+
 if command -v xcompmgr >/dev/null; then
     xcompmgr -c -C -t -5 -l -5 -r 8 -o 0.50 &
 fi
