@@ -97,6 +97,19 @@ If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.servi
 
 Click the network, Bluetooth, audio, or power icon in the bar to open Quick Settings. Use the Wi-Fi and Bluetooth arrows to browse connections. Right-click a connected row for **Disconnect**. **Power** expands its controls below the button.
 
+### Monocle and window tabs
+
+Monocle stacks the tiled windows on the current workspace so the focused window fills the available space. With two or more windows open, a tab bar appears at the bottom. Click a tab to switch windows. The layout indicator shows the window count, such as `[3]`.
+
+| Keys | Action |
+| --- | --- |
+| Alt+Shift+F | Switch to Monocle |
+| Alt+T | Return to regular tiling |
+| Alt+J / Alt+K | Focus the next or previous window |
+| Alt+Shift+J / Alt+Shift+K | Move the focused window forward or backward in the tab order |
+| Alt+Ctrl+W | Switch the bottom tab bar between automatic and hidden |
+| Alt+Space | Toggle between the current and previous layout for this workspace |
+
 ### USB drives
 
 **Alt+U** opens a terminal for the sudo prompt. If several USB filesystems are available, pick one in Rofi. The drive mounts at `~/media`, so that directory must be empty before mounting. A USB icon appears immediately to the left of the RAM icon while the drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. You can also run [`scripts/usb-media.py`](scripts/usb-media.py) with `mount` or `unmount` from your terminal.
